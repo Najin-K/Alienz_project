@@ -1,7 +1,7 @@
 /**
  * @file Day: open discussion on a timer (rulebook "Round structure" and
  * "Table rules": talk only during the Day; claim anything you like).
- * @author Kevin Tran
+ * 
  * @version 1.0
  */
 

@@ -2,16 +2,16 @@
  * @file Unit tests for room cleanup (lobby/roomLifecycle.js), driven
  * through the lobby service and the in-memory store. Uses node:test fake
  * timers, so no test waits in real time. Run with `npm test`.
- * @author Kevin Tran
+ *
  * @version 1.0
  */
 
-import assert from 'node:assert/strict';
-import { afterEach, beforeEach, describe, it, mock } from 'node:test';
-import { LOBBY_ERRORS } from '../../shared/lobby.js';
-import { createLobbyService } from '../src/lobby/lobbyService.js';
-import { createRoomLifecycle } from '../src/lobby/roomLifecycle.js';
-import { createMemoryRoomStore } from '../src/store/memoryRoomStore.js';
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, describe, it, mock } from "node:test";
+import { LOBBY_ERRORS } from "../../shared/lobby.js";
+import { createLobbyService } from "../src/lobby/lobbyService.js";
+import { createRoomLifecycle } from "../src/lobby/roomLifecycle.js";
+import { createMemoryRoomStore } from "../src/store/memoryRoomStore.js";
 
 const GRACE_MS = 600000;
 const ONE_MS = 1;
@@ -39,8 +39,8 @@ function setup() {
  * @returns {Promise<object>} The host's create result plus its socket id.
  */
 async function createRoom(lobby) {
-  const socketId = 'socket-host';
-  const result = await lobby.createRoom({ name: 'Alice', socketId });
+  const socketId = "socket-host";
+  const result = await lobby.createRoom({ name: "Alice", socketId });
   assert.equal(result.ok, true);
   return { ...result, code: result.room.code, socketId };
 }
@@ -51,10 +51,10 @@ async function createRoom(lobby) {
  * @returns {Promise<object>} The guest's join result plus its socket id.
  */
 async function joinRoom(lobby, code) {
-  const socketId = 'socket-guest';
+  const socketId = "socket-guest";
   const result = await lobby.joinRoom({
     roomCode: code,
-    name: 'Bob',
+    name: "Bob",
     socketId,
   });
   assert.equal(result.ok, true);
@@ -69,17 +69,17 @@ function disconnect(lobby, player) {
   });
 }
 
-describe('room cleanup', () => {
+describe("room cleanup", () => {
   beforeEach(() => {
-    mock.timers.enable({ apis: ['setTimeout'] });
+    mock.timers.enable({ apis: ["setTimeout"] });
   });
 
   afterEach(() => {
     mock.timers.reset();
   });
 
-  describe('when players leave', () => {
-    it('deletes the room as soon as the last player leaves', async () => {
+  describe("when players leave", () => {
+    it("deletes the room as soon as the last player leaves", async () => {
       const { store, lifecycle, lobby, messages } = setup();
       const host = await createRoom(lobby);
 
@@ -94,7 +94,7 @@ describe('room cleanup', () => {
       ]);
     });
 
-    it('deletes the room when two players both leave', async () => {
+    it("deletes the room when two players both leave", async () => {
       const { store, lobby } = setup();
       const host = await createRoom(lobby);
       const guest = await joinRoom(lobby, host.code);
@@ -106,7 +106,7 @@ describe('room cleanup', () => {
       assert.equal(await store.getRoom(host.code), null);
     });
 
-    it('starts the timer when the last connected player leaves', async () => {
+    it("starts the timer when the last connected player leaves", async () => {
       const { store, lifecycle, lobby } = setup();
       const host = await createRoom(lobby);
       const guest = await joinRoom(lobby, host.code);
@@ -121,8 +121,8 @@ describe('room cleanup', () => {
     });
   });
 
-  describe('timer start', () => {
-    it('starts when every player is disconnected', async () => {
+  describe("timer start", () => {
+    it("starts when every player is disconnected", async () => {
       const { store, lifecycle, lobby, messages } = setup();
       const host = await createRoom(lobby);
 
@@ -135,7 +135,7 @@ describe('room cleanup', () => {
       assert.notEqual(await store.getRoom(host.code), null);
     });
 
-    it('does not start while anyone is still connected', async () => {
+    it("does not start while anyone is still connected", async () => {
       const { lifecycle, lobby } = setup();
       const host = await createRoom(lobby);
       await joinRoom(lobby, host.code);
@@ -145,20 +145,20 @@ describe('room cleanup', () => {
       assert.equal(lifecycle.hasPendingCleanup(host.code), false);
     });
 
-    it('runs only one timer per room', async () => {
+    it("runs only one timer per room", async () => {
       const { store, lifecycle, lobby, messages } = setup();
       const host = await createRoom(lobby);
       await disconnect(lobby, host);
 
       await lifecycle.syncRoom(await store.getRoom(host.code));
 
-      const started = messages.filter((m) => m.includes('deleting in'));
+      const started = messages.filter((m) => m.includes("deleting in"));
       assert.equal(started.length, 1);
     });
   });
 
-  describe('timer cancel', () => {
-    it('cancels when a player reconnects before it ends', async () => {
+  describe("timer cancel", () => {
+    it("cancels when a player reconnects before it ends", async () => {
       const { store, lifecycle, lobby, messages } = setup();
       const host = await createRoom(lobby);
       await disconnect(lobby, host);
@@ -166,7 +166,7 @@ describe('room cleanup', () => {
 
       const resumed = await lobby.resumeSession({
         sessionToken: host.sessionToken,
-        socketId: 'socket-host-2',
+        socketId: "socket-host-2",
       });
 
       assert.equal(resumed.ok, true);
@@ -175,11 +175,11 @@ describe('room cleanup', () => {
       mock.timers.tick(GRACE_MS);
       await flush();
       const room = await store.getRoom(host.code);
-      assert.equal(room.players[0].name, 'Alice');
+      assert.equal(room.players[0].name, "Alice");
       assert.equal(room.players[0].connected, true);
     });
 
-    it('cancels when a new player joins', async () => {
+    it("cancels when a new player joins", async () => {
       const { store, lifecycle, lobby } = setup();
       const host = await createRoom(lobby);
       await disconnect(lobby, host);
@@ -193,8 +193,8 @@ describe('room cleanup', () => {
     });
   });
 
-  describe('timer expiry', () => {
-    it('deletes the room when nobody returns in time', async () => {
+  describe("timer expiry", () => {
+    it("deletes the room when nobody returns in time", async () => {
       const { store, lifecycle, lobby, messages } = setup();
       const host = await createRoom(lobby);
       await disconnect(lobby, host);
@@ -210,7 +210,7 @@ describe('room cleanup', () => {
       );
     });
 
-    it('makes old session tokens fail cleanly', async () => {
+    it("makes old session tokens fail cleanly", async () => {
       const { lobby } = setup();
       const host = await createRoom(lobby);
       await disconnect(lobby, host);
@@ -219,7 +219,7 @@ describe('room cleanup', () => {
 
       const resumed = await lobby.resumeSession({
         sessionToken: host.sessionToken,
-        socketId: 'socket-host-2',
+        socketId: "socket-host-2",
       });
 
       assert.deepEqual(resumed, {
@@ -228,7 +228,7 @@ describe('room cleanup', () => {
       });
     });
 
-    it('frees the room code for a new room', async () => {
+    it("frees the room code for a new room", async () => {
       const { store, lobby } = setup();
       const host = await createRoom(lobby);
       await disconnect(lobby, host);
@@ -237,7 +237,7 @@ describe('room cleanup', () => {
 
       const reused = await store.createRoom({
         code: host.code,
-        hostId: 'new-host',
+        hostId: "new-host",
         createdAt: Date.now(),
         players: [],
       });
@@ -246,7 +246,7 @@ describe('room cleanup', () => {
     });
   });
 
-  it('logs nothing when no logger is given', async () => {
+  it("logs nothing when no logger is given", async () => {
     const store = createMemoryRoomStore();
     const lifecycle = createRoomLifecycle(store, { graceMs: GRACE_MS });
     const lobby = createLobbyService(store, lifecycle);

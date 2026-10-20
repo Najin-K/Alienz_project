@@ -2,19 +2,14 @@
  * @file Lobby state and actions: the live lobby (players and start check)
  * plus create, join, leave, and the host's start action. Builds on the
  * shared connection from useSocket.js.
- * @author Kevin Tran
+ *
  * @version 1.0
  */
 
-import { useEffect, useState } from 'react';
-import { CLIENT_EVENTS, SERVER_EVENTS } from '../../../shared/events.js';
-import { LOBBY_ERRORS } from '../../../shared/lobby.js';
-import {
-  endSession,
-  request,
-  startSession,
-  useSocket,
-} from './useSocket.js';
+import { useEffect, useState } from "react";
+import { CLIENT_EVENTS, SERVER_EVENTS } from "../../../shared/events.js";
+import { LOBBY_ERRORS } from "../../../shared/lobby.js";
+import { endSession, request, startSession, useSocket } from "./useSocket.js";
 
 /**
  * Lobby state for the current player. Call once, near the top of the app.

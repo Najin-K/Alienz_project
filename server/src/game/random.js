@@ -1,11 +1,11 @@
 /**
  * @file Randomness for game logic. Game functions take a random source as
  * an argument so they stay pure and tests can seed them.
- * @author Kevin Tran
+ *
  * @version 1.0
  */
 
-import { randomInt } from 'node:crypto';
+import { randomInt } from "node:crypto";
 
 /**
  * @typedef {object} RandomSource
@@ -38,10 +38,13 @@ export function createSeededRandom(seed) {
   const next = () => {
     state = (state + MULBERRY_INCREMENT) >>> 0;
     let value = state;
-    value = Math.imul(value ^ (value >>> MULBERRY_SHIFT_A),
-      value | MULBERRY_OR_A);
-    value ^= value + Math.imul(value ^ (value >>> MULBERRY_SHIFT_B),
-      value | MULBERRY_OR_B);
+    value = Math.imul(
+      value ^ (value >>> MULBERRY_SHIFT_A),
+      value | MULBERRY_OR_A,
+    );
+    value ^=
+      value +
+      Math.imul(value ^ (value >>> MULBERRY_SHIFT_B), value | MULBERRY_OR_B);
     return ((value ^ (value >>> MULBERRY_SHIFT_C)) >>> 0) / UINT32_RANGE;
   };
   return { randomInt: (max) => Math.floor(next() * max) };

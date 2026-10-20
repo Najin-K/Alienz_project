@@ -5,22 +5,22 @@
  * Every change is reported to the room lifecycle (roomLifecycle.js), which
  * deletes rooms nobody is using. No socket code lives here; see
  * sockets/lobbyHandlers.js.
- * @author Kevin Tran
+ *
  * @version 1.0
  */
 
-import { randomUUID } from 'node:crypto';
-import { PHASES } from '../../../shared/game.js';
+import { randomUUID } from "node:crypto";
+import { PHASES } from "../../../shared/game.js";
 import {
   LOBBY_ERRORS,
   NAME_MAX_LENGTH,
   isRoomCodeFormat,
   normalizeName,
   normalizeRoomCode,
-} from '../../../shared/lobby.js';
-import { MAX_PLAYERS, MIN_PLAYERS } from '../game/constants.js';
-import { checkStart } from '../game/setup.js';
-import { generateRoomCode } from './roomCode.js';
+} from "../../../shared/lobby.js";
+import { MAX_PLAYERS, MIN_PLAYERS } from "../game/constants.js";
+import { checkStart } from "../game/setup.js";
+import { generateRoomCode } from "./roomCode.js";
 
 /** @typedef {import('../store/roomStore.js').Room} Room */
 /** @typedef {import('../store/roomStore.js').Player} Player */
@@ -121,7 +121,8 @@ function isGameRunning(room) {
  */
 function findEarliestJoiner(players) {
   return players.reduce((earliest, player) =>
-    (player.joinedAt < earliest.joinedAt ? player : earliest));
+    player.joinedAt < earliest.joinedAt ? player : earliest,
+  );
 }
 
 /**
@@ -276,7 +277,7 @@ export function createLobbyService(store, lifecycle) {
    * @returns {Promise<object>} { ok, room, playerId, previousSocketId }.
    */
   async function resumeSession({ sessionToken, socketId }) {
-    if (typeof sessionToken !== 'string' || sessionToken.length === 0) {
+    if (typeof sessionToken !== "string" || sessionToken.length === 0) {
       return fail(LOBBY_ERRORS.SESSION_NOT_FOUND);
     }
     const location = await store.findPlayerBySessionToken(sessionToken);
@@ -285,8 +286,9 @@ export function createLobbyService(store, lifecycle) {
     }
     const { roomCode, playerId } = location;
     const before = await store.getRoom(roomCode);
-    const previousSocketId = before?.players
-      .find((player) => player.id === playerId)?.socketId ?? null;
+    const previousSocketId =
+      before?.players.find((player) => player.id === playerId)?.socketId ??
+      null;
     const room = await store.updatePlayerConnection(roomCode, playerId, {
       connected: true,
       socketId,

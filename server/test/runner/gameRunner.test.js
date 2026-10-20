@@ -3,27 +3,27 @@
  * room, and Play Again, driven through the in-memory store with a stub
  * Socket.IO server. Uses node:test fake timers (setTimeout and Date), so
  * no test waits in real time. Rulebook "Lobby, disconnects, and joining".
- * @author Kevin Tran
+ *
  * @version 1.0
  */
 
-import assert from 'node:assert/strict';
-import { afterEach, beforeEach, describe, it, mock } from 'node:test';
-import { SERVER_EVENTS } from '../../../shared/events.js';
-import { PHASES } from '../../../shared/game.js';
-import { LOBBY_ERRORS } from '../../../shared/lobby.js';
-import { VOTE_LOCK_SECONDS } from '../../src/game/constants.js';
-import { createSeededRandom } from '../../src/game/random.js';
-import { createLobbyService } from '../../src/lobby/lobbyService.js';
-import { createRoomLifecycle } from '../../src/lobby/roomLifecycle.js';
-import { createGameRunner } from '../../src/runner/gameRunner.js';
-import { createMemoryRoomStore } from '../../src/store/memoryRoomStore.js';
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, describe, it, mock } from "node:test";
+import { SERVER_EVENTS } from "../../../shared/events.js";
+import { PHASES } from "../../../shared/game.js";
+import { LOBBY_ERRORS } from "../../../shared/lobby.js";
+import { VOTE_LOCK_SECONDS } from "../../src/game/constants.js";
+import { createSeededRandom } from "../../src/game/random.js";
+import { createLobbyService } from "../../src/lobby/lobbyService.js";
+import { createRoomLifecycle } from "../../src/lobby/roomLifecycle.js";
+import { createGameRunner } from "../../src/runner/gameRunner.js";
+import { createMemoryRoomStore } from "../../src/store/memoryRoomStore.js";
 
 const START = 10_000_000;
 const SECOND = 1000;
 const PHASE_SECONDS = 10;
-const ROOM_CODE = 'ABCD';
-const HOST_ID = 'p1';
+const ROOM_CODE = "ABCD";
+const HOST_ID = "p1";
 const PLAYER_COUNT = 5;
 
 /** Lets the async work started by a request or a fired timer finish. */
@@ -107,8 +107,12 @@ async function gameOf(store) {
 
 /** @returns {object|null|undefined} The last view sent to a socket. */
 function lastView(emits, socketId) {
-  return emits.filter((emit) => emit.target === socketId
-    && emit.event === SERVER_EVENTS.GAME_VIEW).at(-1)?.payload;
+  return emits
+    .filter(
+      (emit) =>
+        emit.target === socketId && emit.event === SERVER_EVENTS.GAME_VIEW,
+    )
+    .at(-1)?.payload;
 }
 
 /** Runs the phase timers until the game reaches the Vote. */
@@ -153,101 +157,103 @@ async function catchTheHead(store, runner) {
 }
 
 beforeEach(() => {
-  mock.timers.enable({ apis: ['setTimeout', 'Date'], now: START });
+  mock.timers.enable({ apis: ["setTimeout", "Date"], now: START });
 });
 
 afterEach(() => {
   mock.timers.reset();
 });
 
-describe('connection changes', () => {
-  it('starts a game with someone offline and marks them disconnected',
-    async () => {
-      const { store, runner } = setup();
-      await createRoom(store);
-      await store.updatePlayerConnection(ROOM_CODE, 'p5', {
-        connected: false,
-        socketId: null,
-      });
-      const reply = await runner.startGame({
-        roomCode: ROOM_CODE,
-        playerId: HOST_ID,
-      });
-      assert.equal(reply.ok, true);
-      const game = await gameOf(store);
-      assert.equal(game.order.length, PLAYER_COUNT);
-      assert.deepEqual(game.offlineIds, ['p5']);
-      assert.equal(game.names.p5, 'Name p5');
+describe("connection changes", () => {
+  it("starts a game with someone offline and marks them disconnected", async () => {
+    const { store, runner } = setup();
+    await createRoom(store);
+    await store.updatePlayerConnection(ROOM_CODE, "p5", {
+      connected: false,
+      socketId: null,
     });
-
-  it('starts the lock-in when the last player who hasn\'t voted drops',
-    async () => {
-      const { store, runner } = await startedGame();
-      await runToVote(store);
-      await castAll(runner, ['p1', 'p2', 'p3', 'p4'], { abstain: true });
-      assert.equal((await gameOf(store)).vote.lockDeadline, null);
-
-      await disconnect(store, runner, 'p5');
-      const locked = await gameOf(store);
-      assert.equal(locked.vote.lockDeadline,
-        Date.now() + VOTE_LOCK_SECONDS * SECOND);
-
-      await wait(VOTE_LOCK_SECONDS * SECOND);
-      const after = await gameOf(store);
-      assert.equal(after.phase, PHASES.NIGHT, 'vote closed on time');
-      assert.equal(after.round, locked.round + 1);
+    const reply = await runner.startGame({
+      roomCode: ROOM_CODE,
+      playerId: HOST_ID,
     });
+    assert.equal(reply.ok, true);
+    const game = await gameOf(store);
+    assert.equal(game.order.length, PLAYER_COUNT);
+    assert.deepEqual(game.offlineIds, ["p5"]);
+    assert.equal(game.names.p5, "Name p5");
+  });
 
-  it('sends a returning player their seat', async () => {
+  it("starts the lock-in when the last player who hasn't voted drops", async () => {
+    const { store, runner } = await startedGame();
+    await runToVote(store);
+    await castAll(runner, ["p1", "p2", "p3", "p4"], { abstain: true });
+    assert.equal((await gameOf(store)).vote.lockDeadline, null);
+
+    await disconnect(store, runner, "p5");
+    const locked = await gameOf(store);
+    assert.equal(
+      locked.vote.lockDeadline,
+      Date.now() + VOTE_LOCK_SECONDS * SECOND,
+    );
+
+    await wait(VOTE_LOCK_SECONDS * SECOND);
+    const after = await gameOf(store);
+    assert.equal(after.phase, PHASES.NIGHT, "vote closed on time");
+    assert.equal(after.round, locked.round + 1);
+  });
+
+  it("sends a returning player their seat", async () => {
     const { store, runner, emits } = await startedGame();
-    await disconnect(store, runner, 'p3');
-    await store.updatePlayerConnection(ROOM_CODE, 'p3', {
+    await disconnect(store, runner, "p3");
+    await store.updatePlayerConnection(ROOM_CODE, "p3", {
       connected: true,
-      socketId: 'socket-p3-again',
+      socketId: "socket-p3-again",
     });
     await runner.syncPresence(ROOM_CODE);
-    const view = lastView(emits, 'socket-p3-again');
-    assert.equal(view.me.id, 'p3');
+    const view = lastView(emits, "socket-p3-again");
+    assert.equal(view.me.id, "p3");
     assert.equal(view.phase, PHASES.NIGHT);
     assert.deepEqual((await gameOf(store)).offlineIds, []);
   });
 
-  it('sends a returning player a null view after Play Again', async () => {
+  it("sends a returning player a null view after Play Again", async () => {
     const { store, runner, emits } = await startedGame();
     await catchTheHead(store, runner);
 
-    await disconnect(store, runner, 'p2');
+    await disconnect(store, runner, "p2");
     const again = await runner.playAgain({
       roomCode: ROOM_CODE,
       playerId: HOST_ID,
     });
     assert.equal(again.ok, true);
-    await store.updatePlayerConnection(ROOM_CODE, 'p2', {
+    await store.updatePlayerConnection(ROOM_CODE, "p2", {
       connected: true,
-      socketId: 'socket-p2-again',
+      socketId: "socket-p2-again",
     });
     await runner.syncPresence(ROOM_CODE);
-    assert.equal(lastView(emits, 'socket-p2-again'), null);
+    assert.equal(lastView(emits, "socket-p2-again"), null);
 
     await wait(PHASE_SECONDS * SECOND * PLAYER_COUNT);
-    assert.equal(await gameOf(store), null, 'no stray timer');
+    assert.equal(await gameOf(store), null, "no stray timer");
   });
 });
 
-describe('leaving the room', () => {
-  it('keeps players in while the game runs; anyone can leave after',
-    async () => {
-      const { store, runner } = await startedGame();
-      const lifecycle = createRoomLifecycle(store, { graceMs: SECOND });
-      const lobby = createLobbyService(store, lifecycle);
+describe("leaving the room", () => {
+  it("keeps players in while the game runs; anyone can leave after", async () => {
+    const { store, runner } = await startedGame();
+    const lifecycle = createRoomLifecycle(store, { graceMs: SECOND });
+    const lobby = createLobbyService(store, lifecycle);
 
-      const during = await lobby.leaveRoom({ sessionToken: 'token-p2' });
-      assert.equal(during.error, LOBBY_ERRORS.GAME_IN_PROGRESS);
+    const during = await lobby.leaveRoom({ sessionToken: "token-p2" });
+    assert.equal(during.error, LOBBY_ERRORS.GAME_IN_PROGRESS);
 
-      await catchTheHead(store, runner);
-      const after = await lobby.leaveRoom({ sessionToken: 'token-p2' });
-      assert.equal(after.ok, true);
-      const room = await store.getRoom(ROOM_CODE);
-      assert.equal(room.players.some((player) => player.id === 'p2'), false);
-    });
+    await catchTheHead(store, runner);
+    const after = await lobby.leaveRoom({ sessionToken: "token-p2" });
+    assert.equal(after.ok, true);
+    const room = await store.getRoom(ROOM_CODE);
+    assert.equal(
+      room.players.some((player) => player.id === "p2"),
+      false,
+    );
+  });
 });

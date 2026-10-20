@@ -3,15 +3,15 @@
  * vote results, and the game-over line. Wording follows the rulebook where
  * it gives exact words ("Voting": "[Name] is not the Head Alien") and the
  * wording agreed with Kevin otherwise (Rule Question 15).
- * @author Kevin Tran
+ *
  * @version 1.0
  */
 
-import { OUTCOME_REASONS, VOTE_RESULTS } from '../../../shared/game.js';
+import { OUTCOME_REASONS, VOTE_RESULTS } from "../../../shared/game.js";
 
 /** Kinds of private dawn notice (rulebook "Private notifications"). */
 export const NOTICE_KINDS = Object.freeze({
-  ABDUCTED: 'abducted',
+  ABDUCTED: "abducted",
 });
 
 /**
@@ -24,8 +24,9 @@ export const NOTICE_KINDS = Object.freeze({
 export function abductedNotice(roleName) {
   return {
     kind: NOTICE_KINDS.ABDUCTED,
-    text: 'You were abducted. You are now on the alien team as a '
-      + `${roleName}. Play for the alien win.`,
+    text:
+      "You were abducted. You are now on the alien team as a " +
+      `${roleName}. Play for the alien win.`,
   };
 }
 
@@ -43,7 +44,7 @@ export function voteResultText(kind, name) {
   if (kind === VOTE_RESULTS.MISS) {
     return `${name} is not the Head Alien.`;
   }
-  return 'Nobody reached the threshold. Nothing happens.';
+  return "Nobody reached the threshold. Nothing happens.";
 }
 
 /**
@@ -59,8 +60,10 @@ export function outcomeText(reason, headName) {
     return `${headName} is the Head Alien. Humans win.`;
   }
   if (reason === OUTCOME_REASONS.MAJORITY) {
-    return 'The aliens are the majority. Aliens win.';
+    return "The aliens are the majority. Aliens win.";
   }
-  return 'The mothership arrives: the Head Alien is still free after the '
-    + 'last round. Aliens win.';
+  return (
+    "The mothership arrives: the Head Alien is still free after the " +
+    "last round. Aliens win."
+  );
 }

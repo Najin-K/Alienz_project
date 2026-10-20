@@ -6,14 +6,14 @@
  * - The Head sees every alien ("Head Alien").
  * - When a vote catches the Head, everyone learns who it was ("Voting").
  * Vote results and the game's ending are public. Pure: no I/O.
- * @author Kevin Tran
+ *
  * @version 1.0
  */
 
-import { OUTCOME_REASONS, PHASES } from '../../../shared/game.js';
-import { getNightPrompt, isInGame } from './engine.js';
-import { outcomeText, voteResultText } from './messages.js';
-import { getRole } from './roles.js';
+import { OUTCOME_REASONS, PHASES } from "../../../shared/game.js";
+import { getNightPrompt, isInGame } from "./engine.js";
+import { outcomeText, voteResultText } from "./messages.js";
+import { getRole } from "./roles.js";
 
 /**
  * @param {string} roleId Role id.
@@ -54,7 +54,7 @@ export function getPlayerView(game, room, playerId, now) {
   const lobbyPlayer = (id) => room.players.find((player) => player.id === id);
   // Names from the start of the game, so they still show after a player
   // leaves the room.
-  const nameOf = (id) => game.names?.[id] ?? lobbyPlayer(id)?.name ?? '';
+  const nameOf = (id) => game.names?.[id] ?? lobbyPlayer(id)?.name ?? "";
   const isHost = room.hostId === playerId;
 
   const view = {
@@ -80,13 +80,13 @@ export function getPlayerView(game, room, playerId, now) {
     headIntel: null,
     lastResult: game.lastResult
       ? {
-        kind: game.lastResult.kind,
-        round: game.lastResult.round,
-        text: voteResultText(
-          game.lastResult.kind,
-          nameOf(game.lastResult.targetId),
-        ),
-      }
+          kind: game.lastResult.kind,
+          round: game.lastResult.round,
+          text: voteResultText(
+            game.lastResult.kind,
+            nameOf(game.lastResult.targetId),
+          ),
+        }
       : null,
     night: null,
     dawn: null,
@@ -130,7 +130,7 @@ export function getPlayerView(game, room, playerId, now) {
     view.over = {
       winner,
       reason,
-      text: outcomeText(reason, revealHead ? nameOf(headId) : ''),
+      text: outcomeText(reason, revealHead ? nameOf(headId) : ""),
       head: revealHead ? { id: headId, name: nameOf(headId) } : null,
       // Players win or lose with their team at the end ("Teams can
       // change").

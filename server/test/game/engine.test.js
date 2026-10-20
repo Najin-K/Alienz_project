@@ -1,19 +1,19 @@
 /**
  * @file Unit tests for the phase loop, night prompts, and vote mechanics
  * in engine.js. Rulebook "Round structure" and "Voting".
- * @author Kevin Tran
+ *
  * @version 1.0
  */
 
-import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
-import { GAME_ERRORS, NIGHT_ACTIONS, PHASES } from '../../../shared/game.js';
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { GAME_ERRORS, NIGHT_ACTIONS, PHASES } from "../../../shared/game.js";
 import {
   DAWN_SECONDS,
   DISCUSSION_SECONDS,
   NIGHT_SECONDS,
   VOTE_LOCK_SECONDS,
-} from '../../src/game/constants.js';
+} from "../../src/game/constants.js";
 import {
   advance,
   castVote,
@@ -23,8 +23,8 @@ import {
   nextDeadline,
   skipPhase,
   submitNightAction,
-} from '../../src/game/engine.js';
-import { createSeededRandom } from '../../src/game/random.js';
+} from "../../src/game/engine.js";
+import { createSeededRandom } from "../../src/game/random.js";
 
 const SECOND = 1000;
 const START = 1_000_000;
@@ -34,7 +34,7 @@ const LATER = 10 * 60 * SECOND;
 /** A fresh 5-player game at Night 1. */
 function newGame(options = {}) {
   return createGame({
-    id: 'game-1',
+    id: "game-1",
     playerIds: Array.from({ length: PLAYER_COUNT }, (_, i) => `p${i + 1}`),
     random: createSeededRandom(1),
     now: START,
@@ -75,8 +75,8 @@ function fake(...targetIds) {
   return { kind: NIGHT_ACTIONS.FAKE, targetIds };
 }
 
-describe('createGame', () => {
-  it('starts at Night 1 with the night timer running', () => {
+describe("createGame", () => {
+  it("starts at Night 1 with the night timer running", () => {
     const game = newGame();
     assert.equal(game.phase, PHASES.NIGHT);
     assert.equal(game.round, 1);
@@ -86,7 +86,7 @@ describe('createGame', () => {
     assert.equal(game.outcome, null);
   });
 
-  it('fixes the settings for this lobby size', () => {
+  it("fixes the settings for this lobby size", () => {
     const game = newGame();
     assert.equal(game.settings.playerCount, PLAYER_COUNT);
     assert.equal(game.settings.voteThreshold, 3);
@@ -94,12 +94,12 @@ describe('createGame', () => {
   });
 });
 
-describe('phase loop', () => {
-  it('runs Night, Dawn, Day, then Vote on their timers', () => {
+describe("phase loop", () => {
+  it("runs Night, Dawn, Day, then Vote on their timers", () => {
     let game = newGame();
     const nightEnd = START + NIGHT_SECONDS * SECOND;
 
-    assert.equal(advance(game, nightEnd - 1), game, 'not due yet');
+    assert.equal(advance(game, nightEnd - 1), game, "not due yet");
 
     game = advance(game, nightEnd);
     assert.equal(game.phase, PHASES.DAWN);
@@ -107,21 +107,23 @@ describe('phase loop', () => {
 
     game = advance(game, game.deadline);
     assert.equal(game.phase, PHASES.DAY);
-    assert.equal(game.deadline, nightEnd
-      + (DAWN_SECONDS + DISCUSSION_SECONDS) * SECOND);
+    assert.equal(
+      game.deadline,
+      nightEnd + (DAWN_SECONDS + DISCUSSION_SECONDS) * SECOND,
+    );
 
     game = advance(game, game.deadline);
     assert.equal(game.phase, PHASES.VOTE);
     assert.equal(game.deadline, null);
   });
 
-  it('keeps the vote open with no timer until ballots or the host', () => {
+  it("keeps the vote open with no timer until ballots or the host", () => {
     const game = toVote(newGame());
     assert.equal(nextDeadline(game), null);
     assert.equal(advance(game, START + LATER), game);
   });
 
-  it('runs the night in full even when everyone has acted', () => {
+  it("runs the night in full even when everyone has acted", () => {
     let game = newGame();
     for (const id of game.order) {
       const prompt = getNightPrompt(game, id);
@@ -133,17 +135,17 @@ describe('phase loop', () => {
     assert.equal(advance(game, START + SECOND).phase, PHASES.NIGHT);
   });
 
-  it('catches up when several deadlines have passed', () => {
+  it("catches up when several deadlines have passed", () => {
     const game = advance(newGame(), START + LATER);
     assert.equal(game.phase, PHASES.VOTE);
   });
 
-  it('honours custom phase lengths', () => {
+  it("honours custom phase lengths", () => {
     const game = newGame({ phaseSeconds: { night: 2, dawn: 2, day: 2 } });
     assert.equal(game.deadline, START + 2 * SECOND);
   });
 
-  it('never changes the game it was given', () => {
+  it("never changes the game it was given", () => {
     const game = newGame();
     const snapshot = structuredClone(game);
     const [player, other] = humansOf(game);
@@ -153,18 +155,20 @@ describe('phase loop', () => {
   });
 });
 
-describe('night actions', () => {
-  it('gives idle players the fake button with every other player', () => {
+describe("night actions", () => {
+  it("gives idle players the fake button with every other player", () => {
     const game = newGame();
     const [player] = humansOf(game);
     const prompt = getNightPrompt(game, player);
     assert.equal(prompt.kind, NIGHT_ACTIONS.FAKE);
-    assert.deepEqual(prompt.targetIds,
-      game.order.filter((id) => id !== player));
+    assert.deepEqual(
+      prompt.targetIds,
+      game.order.filter((id) => id !== player),
+    );
     assert.equal(prompt.maxTargets, game.settings.abductionsPerNight);
   });
 
-  it('records an action and lets the player change it', () => {
+  it("records an action and lets the player change it", () => {
     let game = newGame();
     const [player, first, second] = humansOf(game);
     game = submitNightAction(game, player, fake(first)).game;
@@ -172,7 +176,7 @@ describe('night actions', () => {
     assert.deepEqual(game.night.actions[player], fake(second));
   });
 
-  it('allows skipping (no targets)', () => {
+  it("allows skipping (no targets)", () => {
     const game = newGame();
     const [player] = humansOf(game);
     assert.deepEqual(
@@ -181,26 +185,34 @@ describe('night actions', () => {
     );
   });
 
-  it('rejects bad actions', () => {
+  it("rejects bad actions", () => {
     const game = newGame();
     const [player, other, third] = humansOf(game);
     const check = (action, error) =>
       assert.equal(submitNightAction(game, player, action).error, error);
     check(fake(player), GAME_ERRORS.INVALID_TARGET);
-    check(fake('nobody'), GAME_ERRORS.INVALID_TARGET);
+    check(fake("nobody"), GAME_ERRORS.INVALID_TARGET);
     check(fake(other, third), GAME_ERRORS.INVALID_TARGET);
     check(fake(other, other), GAME_ERRORS.INVALID_TARGET);
-    check({ kind: NIGHT_ACTIONS.FAKE, targetIds: other },
-      GAME_ERRORS.INVALID_TARGET);
-    check({ kind: NIGHT_ACTIONS.ABDUCT, targetIds: [other] },
-      GAME_ERRORS.INVALID_ACTION);
-    assert.equal(submitNightAction(game, 'ghost', fake(other)).error,
-      GAME_ERRORS.NOT_IN_GAME);
-    assert.equal(submitNightAction(toVote(game), player, fake(other)).error,
-      GAME_ERRORS.WRONG_PHASE);
+    check(
+      { kind: NIGHT_ACTIONS.FAKE, targetIds: other },
+      GAME_ERRORS.INVALID_TARGET,
+    );
+    check(
+      { kind: NIGHT_ACTIONS.ABDUCT, targetIds: [other] },
+      GAME_ERRORS.INVALID_ACTION,
+    );
+    assert.equal(
+      submitNightAction(game, "ghost", fake(other)).error,
+      GAME_ERRORS.NOT_IN_GAME,
+    );
+    assert.equal(
+      submitNightAction(toVote(game), player, fake(other)).error,
+      GAME_ERRORS.WRONG_PHASE,
+    );
   });
 
-  it('clears last night\'s actions when a new night starts', () => {
+  it("clears last night's actions when a new night starts", () => {
     let game = newGame();
     const [player, other] = humansOf(game);
     game = submitNightAction(game, player, fake(other)).game;
@@ -210,55 +222,62 @@ describe('night actions', () => {
     assert.deepEqual(game.night.actions, {});
   });
 
-  it('keeps the Head out of the fake button on abduction nights', () => {
+  it("keeps the Head out of the fake button on abduction nights", () => {
     const game = newGame();
-    assert.equal(getNightPrompt(game, headOf(game)).kind,
-      NIGHT_ACTIONS.ABDUCT);
+    assert.equal(getNightPrompt(game, headOf(game)).kind, NIGHT_ACTIONS.ABDUCT);
   });
 });
 
-describe('voting mechanics', () => {
-  it('accepts any name, including your own, or Abstain', () => {
+describe("voting mechanics", () => {
+  it("accepts any name, including your own, or Abstain", () => {
     let game = toVote(newGame());
-    game = castVote(game, 'p1', { targetId: 'p1' }, START).game;
-    game = castVote(game, 'p2', { abstain: true }, START).game;
-    assert.deepEqual(game.vote.ballots.p1, { targetId: 'p1' });
+    game = castVote(game, "p1", { targetId: "p1" }, START).game;
+    game = castVote(game, "p2", { abstain: true }, START).game;
+    assert.deepEqual(game.vote.ballots.p1, { targetId: "p1" });
     assert.deepEqual(game.vote.ballots.p2, { abstain: true });
   });
 
-  it('rejects ballots outside the vote or for unknown players', () => {
+  it("rejects ballots outside the vote or for unknown players", () => {
     const night = newGame();
-    assert.equal(castVote(night, 'p1', { abstain: true }, START).error,
-      GAME_ERRORS.WRONG_PHASE);
+    assert.equal(
+      castVote(night, "p1", { abstain: true }, START).error,
+      GAME_ERRORS.WRONG_PHASE,
+    );
     const game = toVote(night);
-    assert.equal(castVote(game, 'p1', { targetId: 'x' }, START).error,
-      GAME_ERRORS.INVALID_TARGET);
-    assert.equal(castVote(game, 'p1', {}, START).error,
-      GAME_ERRORS.INVALID_TARGET);
-    assert.equal(castVote(game, 'ghost', { abstain: true }, START).error,
-      GAME_ERRORS.NOT_IN_GAME);
+    assert.equal(
+      castVote(game, "p1", { targetId: "x" }, START).error,
+      GAME_ERRORS.INVALID_TARGET,
+    );
+    assert.equal(
+      castVote(game, "p1", {}, START).error,
+      GAME_ERRORS.INVALID_TARGET,
+    );
+    assert.equal(
+      castVote(game, "ghost", { abstain: true }, START).error,
+      GAME_ERRORS.NOT_IN_GAME,
+    );
   });
 
-  it('starts the lock-in only when every ballot is in', () => {
+  it("starts the lock-in only when every ballot is in", () => {
     let game = toVote(newGame());
     const [last, ...rest] = game.order;
     for (const id of rest) {
       game = castVote(game, id, { abstain: true }, START).game;
     }
     assert.equal(game.vote.lockDeadline, null);
-    game = castVote(game, last, { targetId: 'p2' }, START).game;
+    game = castVote(game, last, { targetId: "p2" }, START).game;
     assert.equal(game.vote.lockDeadline, START + VOTE_LOCK_SECONDS * SECOND);
   });
 
-  it('does not restart the lock-in when a vote changes', () => {
+  it("does not restart the lock-in when a vote changes", () => {
     let game = everyoneAbstains(toVote(newGame()), START);
     const lock = game.vote.lockDeadline;
-    game = castVote(game, 'p1', { targetId: 'p3' }, START + 3 * SECOND).game;
+    game = castVote(game, "p1", { targetId: "p3" }, START + 3 * SECOND).game;
     assert.equal(game.vote.lockDeadline, lock);
-    assert.deepEqual(game.vote.ballots.p1, { targetId: 'p3' });
+    assert.deepEqual(game.vote.ballots.p1, { targetId: "p3" });
   });
 
-  it('closes when the lock-in ends and starts the next round', () => {
+  it("closes when the lock-in ends and starts the next round", () => {
     let game = everyoneAbstains(toVote(newGame()), START);
     const lock = game.vote.lockDeadline;
     assert.equal(advance(game, lock - 1).phase, PHASES.VOTE);
@@ -268,49 +287,51 @@ describe('voting mechanics', () => {
     assert.equal(game.deadline, lock + NIGHT_SECONDS * SECOND);
   });
 
-  it('lets the host close early; missing ballots become Abstain', () => {
+  it("lets the host close early; missing ballots become Abstain", () => {
     let game = toVote(newGame());
-    game = castVote(game, 'p1', { targetId: 'p2' }, START).game;
+    game = castVote(game, "p1", { targetId: "p2" }, START).game;
     game = closeVote(game, START).game;
     assert.equal(game.phase, PHASES.NIGHT);
     assert.equal(game.round, 2);
-    assert.deepEqual(game.vote.ballots.p1, { targetId: 'p2' });
-    for (const id of ['p2', 'p3', 'p4', 'p5']) {
+    assert.deepEqual(game.vote.ballots.p1, { targetId: "p2" });
+    for (const id of ["p2", "p3", "p4", "p5"]) {
       assert.deepEqual(game.vote.ballots[id], { abstain: true });
     }
   });
 
-  it('only closes during the vote', () => {
+  it("only closes during the vote", () => {
     assert.equal(closeVote(newGame(), START).error, GAME_ERRORS.WRONG_PHASE);
   });
 });
 
-describe('host skip phase', () => {
+describe("host skip phase", () => {
   const dawn = advance(newGame(), START + NIGHT_SECONDS * SECOND);
   const day = advance(dawn, dawn.deadline);
 
-  it('ends the Day early and starts a fresh Vote, same round', () => {
+  it("ends the Day early and starts a fresh Vote, same round", () => {
     const game = skipPhase(day, day.deadline - SECOND).game;
     assert.equal(game.phase, PHASES.VOTE);
     assert.equal(game.round, day.round);
     assert.equal(game.deadline, null);
     assert.deepEqual(game.vote.ballots, {});
-    assert.equal(day.phase, PHASES.DAY, 'input game unchanged');
+    assert.equal(day.phase, PHASES.DAY, "input game unchanged");
   });
 
-  it('ends Dawn early and starts the Day', () => {
+  it("ends Dawn early and starts the Day", () => {
     const game = skipPhase(dawn, dawn.deadline - SECOND).game;
     assert.equal(game.phase, PHASES.DAY);
     assert.ok(game.deadline > dawn.deadline - SECOND);
   });
 
-  it('ends the Night early, resolving it into Dawn', () => {
+  it("ends the Night early, resolving it into Dawn", () => {
     const game = skipPhase(newGame(), START + SECOND).game;
     assert.equal(game.phase, PHASES.DAWN);
   });
 
-  it('does not skip the Vote (it is closed instead)', () => {
-    assert.equal(skipPhase(toVote(newGame()), START).error,
-      GAME_ERRORS.WRONG_PHASE);
+  it("does not skip the Vote (it is closed instead)", () => {
+    assert.equal(
+      skipPhase(toVote(newGame()), START).error,
+      GAME_ERRORS.WRONG_PHASE,
+    );
   });
 });

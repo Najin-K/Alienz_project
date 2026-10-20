@@ -1,6 +1,6 @@
 /**
  * Design tokens. Dark theme is the default (and only) theme for now.
- * @author Kevin Tran
+ * 
  * @version 1.0
  */
 
@@ -31,8 +31,8 @@
   --space-5: 24px;
 
   /* Type */
-  --font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-family-mono: ui-monospace, 'SF Mono', Consolas, monospace;
+  --font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-family-mono: ui-monospace, "SF Mono", Consolas, monospace;
   --font-size-sm: 0.875rem;
   --font-size-md: 1.0625rem;
   --font-size-lg: 1.25rem;

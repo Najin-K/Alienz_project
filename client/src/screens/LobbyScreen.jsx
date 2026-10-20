@@ -2,7 +2,7 @@
  * @file Lobby screen: room code, players, and Start. The host starts the
  * game (rulebook "Setup"); everyone else waits. The server decides whether
  * Start is allowed and says why not.
- * @author Kevin Tran
+ * 
  * @version 1.0
  */
 

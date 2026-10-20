@@ -7,25 +7,17 @@
  * Head's abduction and the fake button for idle players), night
  * resolution (night.js), the vote ("Voting"), and win checks after each
  * vote (win.js).
- * @author Kevin Tran
+ *
  * @version 1.0
  */
 
-import { GAME_ERRORS, PHASES, VOTE_RESULTS } from '../../../shared/game.js';
-import { VOTE_LOCK_SECONDS } from './constants.js';
-import {
-  getNightPrompt,
-  resolveNight,
-  validateNightAction,
-} from './night.js';
-import {
-  DEFAULT_PHASE_SECONDS,
-  isTimedPhase,
-  nextPhase,
-} from './phases.js';
-import { dealRoles, deriveSettings } from './setup.js';
-import { tallyVote } from './vote.js';
-import { checkWinAfterVote } from './win.js';
+import { GAME_ERRORS, PHASES, VOTE_RESULTS } from "../../../shared/game.js";
+import { VOTE_LOCK_SECONDS } from "./constants.js";
+import { getNightPrompt, resolveNight, validateNightAction } from "./night.js";
+import { DEFAULT_PHASE_SECONDS, isTimedPhase, nextPhase } from "./phases.js";
+import { dealRoles, deriveSettings } from "./setup.js";
+import { tallyVote } from "./vote.js";
+import { checkWinAfterVote } from "./win.js";
 
 const MS_PER_SECOND = 1000;
 const FIRST_ROUND = 1;
@@ -97,8 +89,12 @@ export function createGame({
   names = {},
 }) {
   const dealt = dealRoles(playerIds, random);
-  const players = Object.fromEntries(Object.entries(dealt)
-    .map(([playerId, player]) => [playerId, { ...player, cleared: false }]));
+  const players = Object.fromEntries(
+    Object.entries(dealt).map(([playerId, player]) => [
+      playerId,
+      { ...player, cleared: false },
+    ]),
+  );
 
   const game = {
     id,
@@ -112,9 +108,11 @@ export function createGame({
     },
     order: [...playerIds],
     players,
-    names: Object.fromEntries(playerIds
-      .filter((playerId) => typeof names[playerId] === 'string')
-      .map((playerId) => [playerId, names[playerId]])),
+    names: Object.fromEntries(
+      playerIds
+        .filter((playerId) => typeof names[playerId] === "string")
+        .map((playerId) => [playerId, names[playerId]]),
+    ),
     offlineIds: [],
     night: { actions: {} },
     dawn: { notices: {} },
@@ -161,10 +159,9 @@ function startLockIfReady(game, now) {
   }
   const offline = new Set(game.offlineIds);
   const connected = game.order.filter((id) => !offline.has(id));
-  if (connected.length > 0
-    && connected.every((id) => game.vote.ballots[id])) {
-    game.vote.lockDeadline = now
-      + game.settings.voteLockSeconds * MS_PER_SECOND;
+  if (connected.length > 0 && connected.every((id) => game.vote.ballots[id])) {
+    game.vote.lockDeadline =
+      now + game.settings.voteLockSeconds * MS_PER_SECOND;
   }
 }
 
@@ -183,8 +180,9 @@ export function setOffline(game, offlineIds, now) {
     return game;
   }
   const wanted = game.order.filter((id) => offlineIds.includes(id));
-  const unchanged = wanted.length === game.offlineIds.length
-    && wanted.every((id) => game.offlineIds.includes(id));
+  const unchanged =
+    wanted.length === game.offlineIds.length &&
+    wanted.every((id) => game.offlineIds.includes(id));
   if (unchanged) {
     return game;
   }

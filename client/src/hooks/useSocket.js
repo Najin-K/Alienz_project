@@ -3,14 +3,14 @@
  * player's session token (localStorage, with an in-memory fallback) and,
  * on every connect or reconnect, asks the server to resume that session.
  * That is what puts a refreshed or unlocked phone back in the same room.
- * @author Kevin Tran
+ *
  * @version 1.0
  */
 
-import { useSyncExternalStore } from 'react';
-import { io } from 'socket.io-client';
-import { CLIENT_EVENTS, SOCKET_IO_EVENTS } from '../../../shared/events.js';
-import { LOBBY_ERRORS } from '../../../shared/lobby.js';
+import { useSyncExternalStore } from "react";
+import { io } from "socket.io-client";
+import { CLIENT_EVENTS, SOCKET_IO_EVENTS } from "../../../shared/events.js";
+import { LOBBY_ERRORS } from "../../../shared/lobby.js";
 
 /** How long to wait for the server to answer a request. */
 export const ACK_TIMEOUT_MS = 8000;
@@ -18,16 +18,16 @@ export const ACK_TIMEOUT_MS = 8000;
 /** Where this player stands with the server. */
 export const SESSION_STATUS = Object.freeze({
   /** A saved session exists and the server has not confirmed it yet. */
-  RESUMING: 'resuming',
+  RESUMING: "resuming",
   /** Not in a room. */
-  NONE: 'none',
+  NONE: "none",
   /** In a room. */
-  ACTIVE: 'active',
+  ACTIVE: "active",
 });
 
-const SESSION_TOKEN_KEY = 'alienz.sessionToken';
-const VISIBILITY_CHANGE = 'visibilitychange';
-const VISIBLE = 'visible';
+const SESSION_TOKEN_KEY = "alienz.sessionToken";
+const VISIBILITY_CHANGE = "visibilitychange";
+const VISIBLE = "visible";
 /** Blank means same origin: the Vite proxy in dev, nginx in Docker. */
 const SERVER_URL = import.meta.env.VITE_SERVER_URL || undefined;
 

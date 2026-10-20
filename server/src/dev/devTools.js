@@ -6,23 +6,23 @@
  * - Bots that act on their own: their first night choice, and at Vote
  *   they copy the host's ballot (Abstain until the host votes).
  * - A list of everyone's role.
- * @author Kevin Tran
+ *
  * @version 1.0
  */
 
-import { randomUUID } from 'node:crypto';
-import { PHASES } from '../../../shared/game.js';
-import { LOBBY_ERRORS } from '../../../shared/lobby.js';
-import { MAX_PLAYERS, MIN_PLAYERS } from '../game/constants.js';
+import { randomUUID } from "node:crypto";
+import { PHASES } from "../../../shared/game.js";
+import { LOBBY_ERRORS } from "../../../shared/lobby.js";
+import { MAX_PLAYERS, MIN_PLAYERS } from "../game/constants.js";
 import {
   castVote,
   getNightPrompt,
   isInGame,
   submitNightAction,
-} from '../game/engine.js';
-import { getRole } from '../game/roles.js';
+} from "../game/engine.js";
+import { getRole } from "../game/roles.js";
 
-const BOT_NAME_PREFIX = 'Bot ';
+const BOT_NAME_PREFIX = "Bot ";
 const FIRST_BOT_NUMBER = 1;
 
 /**
@@ -56,9 +56,10 @@ export function createDevTools({ store }) {
     if (room.game) {
       return fail(LOBBY_ERRORS.GAME_IN_PROGRESS);
     }
-    const wanted = Number.isInteger(count) && count > 0
-      ? count
-      : MIN_PLAYERS - room.players.length;
+    const wanted =
+      Number.isInteger(count) && count > 0
+        ? count
+        : MIN_PLAYERS - room.players.length;
     const toAdd = Math.min(wanted, MAX_PLAYERS - room.players.length);
     const taken = new Set(room.players.map((p) => p.name.toLowerCase()));
     let latest = room;
@@ -69,15 +70,16 @@ export function createDevTools({ store }) {
       }
       const name = `${BOT_NAME_PREFIX}${number}`;
       taken.add(name.toLowerCase());
-      latest = await store.addPlayer(roomCode, {
-        id: randomUUID(),
-        name,
-        sessionToken: randomUUID(),
-        socketId: null,
-        connected: true,
-        joinedAt: Date.now(),
-        isBot: true,
-      }) ?? latest;
+      latest =
+        (await store.addPlayer(roomCode, {
+          id: randomUUID(),
+          name,
+          sessionToken: randomUUID(),
+          socketId: null,
+          connected: true,
+          joinedAt: Date.now(),
+          isBot: true,
+        })) ?? latest;
     }
     return { ok: true, room: latest };
   }
@@ -136,7 +138,7 @@ export function createDevTools({ store }) {
     const roles = room.game.order.map((id) => {
       const player = room.game.players[id];
       return {
-        name: room.players.find((entry) => entry.id === id)?.name ?? '',
+        name: room.players.find((entry) => entry.id === id)?.name ?? "",
         role: getRole(player.role).name,
         team: player.team,
         isHead: player.isHead,

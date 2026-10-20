@@ -3,19 +3,19 @@
  * results (threshold edge cases and ties), and every win check. Rulebook
  * "Head Alien", "Conversion, curing, and role changes", "Voting", and
  * "Teams and win conditions".
- * @author Kevin Tran
+ *
  * @version 1.0
  */
 
-import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import {
   NIGHT_ACTIONS,
   OUTCOME_REASONS,
   PHASES,
   TEAMS,
   VOTE_RESULTS,
-} from '../../../shared/game.js';
+} from "../../../shared/game.js";
 import {
   advance,
   castVote,
@@ -24,20 +24,20 @@ import {
   getNightPrompt,
   nextDeadline,
   submitNightAction,
-} from '../../src/game/engine.js';
-import { NOTICE_KINDS } from '../../src/game/messages.js';
-import { isAbductionNight } from '../../src/game/night.js';
-import { createSeededRandom } from '../../src/game/random.js';
-import { ROLES } from '../../src/game/roles.js';
-import { getPlayerView } from '../../src/game/view.js';
-import { countAliens } from '../../src/game/win.js';
+} from "../../src/game/engine.js";
+import { NOTICE_KINDS } from "../../src/game/messages.js";
+import { isAbductionNight } from "../../src/game/night.js";
+import { createSeededRandom } from "../../src/game/random.js";
+import { ROLES } from "../../src/game/roles.js";
+import { getPlayerView } from "../../src/game/view.js";
+import { countAliens } from "../../src/game/win.js";
 
 const START = 2_000_000;
 
 /** A new game with `count` players p1..pN. */
 function newGame(count, seed = 1) {
   return createGame({
-    id: 'g',
+    id: "g",
     playerIds: Array.from({ length: count }, (_, i) => `p${i + 1}`),
     random: createSeededRandom(seed),
     now: START,
@@ -108,17 +108,18 @@ function voteAndClose(game, targetId, votes) {
   return advance(current, current.vote.lockDeadline);
 }
 
-describe('abduction nights', () => {
-  it('runs every other night from Night 1 at 5 to 6 players', () => {
+describe("abduction nights", () => {
+  it("runs every other night from Night 1 at 5 to 6 players", () => {
     for (const size of [5, 6]) {
       const game = newGame(size);
       const nights = [1, 2, 3, 4, 5].map((round) =>
-        isAbductionNight({ ...game, round }));
+        isAbductionNight({ ...game, round }),
+      );
       assert.deepEqual(nights, [true, false, true, false, true], `${size}`);
     }
   });
 
-  it('runs every night at 7 or more players', () => {
+  it("runs every night at 7 or more players", () => {
     for (const size of [7, 12, 16, 20]) {
       const game = newGame(size);
       for (const round of [1, 2, 3]) {
@@ -127,18 +128,16 @@ describe('abduction nights', () => {
     }
   });
 
-  it('gives the Head the fake button on other nights', () => {
+  it("gives the Head the fake button on other nights", () => {
     let game = newGame(5);
-    game = runTo(closeVote(runTo(game, PHASES.VOTE), START).game,
-      PHASES.NIGHT);
+    game = runTo(closeVote(runTo(game, PHASES.VOTE), START).game, PHASES.NIGHT);
     assert.equal(game.round, 2);
-    assert.equal(getNightPrompt(game, headOf(game)).kind,
-      NIGHT_ACTIONS.FAKE);
+    assert.equal(getNightPrompt(game, headOf(game)).kind, NIGHT_ACTIONS.FAKE);
   });
 });
 
-describe('abduction targets', () => {
-  it('lets the Head pick humans only, one at a time below 16', () => {
+describe("abduction targets", () => {
+  it("lets the Head pick humans only, one at a time below 16", () => {
     const game = convert(newGame(8), []);
     const head = headOf(game);
     const prompt = getNightPrompt(game, head);
@@ -147,18 +146,21 @@ describe('abduction targets', () => {
     assert.deepEqual(prompt.targetIds, humansOf(game));
   });
 
-  it('allows two targets at 16 or more players', () => {
+  it("allows two targets at 16 or more players", () => {
     const game = newGame(16);
     const [a, b, c] = humansOf(game);
     assert.equal(getNightPrompt(game, headOf(game)).maxTargets, 2);
     assert.ok(abduct(game, [a, b]));
-    assert.equal(submitNightAction(game, headOf(game), {
-      kind: NIGHT_ACTIONS.ABDUCT,
-      targetIds: [a, b, c],
-    }).error, 'INVALID_TARGET');
+    assert.equal(
+      submitNightAction(game, headOf(game), {
+        kind: NIGHT_ACTIONS.ABDUCT,
+        targetIds: [a, b, c],
+      }).error,
+      "INVALID_TARGET",
+    );
   });
 
-  it('never offers aliens or the Head as targets', () => {
+  it("never offers aliens or the Head as targets", () => {
     let game = newGame(8);
     const [convertId] = humansOf(game);
     game = convert(game, [convertId]);
@@ -166,13 +168,16 @@ describe('abduction targets', () => {
     const prompt = getNightPrompt(game, head);
     assert.equal(prompt.targetIds.includes(convertId), false);
     assert.equal(prompt.targetIds.includes(head), false);
-    assert.equal(submitNightAction(game, head, {
-      kind: NIGHT_ACTIONS.ABDUCT,
-      targetIds: [convertId],
-    }).error, 'INVALID_TARGET');
+    assert.equal(
+      submitNightAction(game, head, {
+        kind: NIGHT_ACTIONS.ABDUCT,
+        targetIds: [convertId],
+      }).error,
+      "INVALID_TARGET",
+    );
   });
 
-  it('lets the Head skip', () => {
+  it("lets the Head skip", () => {
     let game = abduct(newGame(8), []);
     const before = countAliens(game);
     game = runTo(game, PHASES.DAWN);
@@ -180,30 +185,35 @@ describe('abduction targets', () => {
   });
 });
 
-describe('night resolution', () => {
-  it('turns each target into a Regular Alien and tells only them', () => {
+describe("night resolution", () => {
+  it("turns each target into a Regular Alien and tells only them", () => {
     let game = newGame(16);
     const [a, b] = humansOf(game);
     game = runTo(abduct(game, [a, b]), PHASES.DAWN);
     for (const id of [a, b]) {
       assert.equal(game.players[id].team, TEAMS.ALIENS);
       assert.equal(game.players[id].role, ROLES.REGULAR_ALIEN);
-      assert.deepEqual(game.dawn.notices[id].map((n) => n.kind),
-        [NOTICE_KINDS.ABDUCTED]);
+      assert.deepEqual(
+        game.dawn.notices[id].map((n) => n.kind),
+        [NOTICE_KINDS.ABDUCTED],
+      );
     }
     for (const id of game.order.filter((x) => x !== a && x !== b)) {
       assert.equal(game.dawn.notices[id], undefined, id);
     }
   });
 
-  it('updates the Head\'s alien list, not the convert\'s', () => {
+  it("updates the Head's alien list, not the convert's", () => {
     let game = newGame(8);
     const [target] = humansOf(game);
     game = runTo(abduct(game, [target]), PHASES.DAWN);
     const room = roomFor(game);
 
     const headView = getPlayerView(game, room, headOf(game), START);
-    assert.deepEqual(headView.headIntel.map((alien) => alien.id), [target]);
+    assert.deepEqual(
+      headView.headIntel.map((alien) => alien.id),
+      [target],
+    );
 
     const convertView = getPlayerView(game, room, target, START);
     assert.equal(convertView.me.team, TEAMS.ALIENS);
@@ -212,7 +222,7 @@ describe('night resolution', () => {
     assert.equal(convertView.dawn.notices.length, 1);
   });
 
-  it('keeps the abducted player playing (no elimination)', () => {
+  it("keeps the abducted player playing (no elimination)", () => {
     let game = newGame(8);
     const [target] = humansOf(game);
     game = runTo(abduct(game, [target]), PHASES.VOTE);
@@ -221,26 +231,34 @@ describe('night resolution', () => {
   });
 });
 
-describe('vote results', () => {
-  it('needs more than half of all players on one name (5 players)', () => {
+describe("vote results", () => {
+  it("needs more than half of all players on one name (5 players)", () => {
     const game = runTo(newGame(5), PHASES.VOTE);
     const [target] = humansOf(game);
-    assert.equal(voteAndClose(game, target, 2).lastResult.kind,
-      VOTE_RESULTS.NO_MAJORITY);
-    assert.equal(voteAndClose(game, target, 3).lastResult.kind,
-      VOTE_RESULTS.MISS);
+    assert.equal(
+      voteAndClose(game, target, 2).lastResult.kind,
+      VOTE_RESULTS.NO_MAJORITY,
+    );
+    assert.equal(
+      voteAndClose(game, target, 3).lastResult.kind,
+      VOTE_RESULTS.MISS,
+    );
   });
 
-  it('needs 6 of 10, so an even split never passes', () => {
+  it("needs 6 of 10, so an even split never passes", () => {
     const game = runTo(newGame(10), PHASES.VOTE);
     const [target] = humansOf(game);
-    assert.equal(voteAndClose(game, target, 5).lastResult.kind,
-      VOTE_RESULTS.NO_MAJORITY);
-    assert.equal(voteAndClose(game, target, 6).lastResult.kind,
-      VOTE_RESULTS.MISS);
+    assert.equal(
+      voteAndClose(game, target, 5).lastResult.kind,
+      VOTE_RESULTS.NO_MAJORITY,
+    );
+    assert.equal(
+      voteAndClose(game, target, 6).lastResult.kind,
+      VOTE_RESULTS.MISS,
+    );
   });
 
-  it('counts abstentions toward all players but for nobody', () => {
+  it("counts abstentions toward all players but for nobody", () => {
     const game = runTo(newGame(5), PHASES.VOTE);
     const [target] = humansOf(game);
     // 2 for the target, 3 abstain: 2 is not more than half of 5.
@@ -249,12 +267,13 @@ describe('vote results', () => {
     assert.equal(result.targetId, null);
   });
 
-  it('treats a split vote as no majority', () => {
+  it("treats a split vote as no majority", () => {
     let game = runTo(newGame(5), PHASES.VOTE);
     const [a, b] = humansOf(game);
     const ballots = [a, a, b, b, null];
     game.order.forEach((id, index) => {
-      const ballot = ballots[index] ? { targetId: ballots[index] }
+      const ballot = ballots[index]
+        ? { targetId: ballots[index] }
         : { abstain: true };
       game = castVote(game, id, ballot, START).game;
     });
@@ -262,22 +281,26 @@ describe('vote results', () => {
     assert.equal(game.lastResult.kind, VOTE_RESULTS.NO_MAJORITY);
   });
 
-  it('counts votes for yourself', () => {
+  it("counts votes for yourself", () => {
     let game = runTo(newGame(5), PHASES.VOTE);
     const [target, ...others] = humansOf(game);
     // The target votes for themselves; two others join: exactly 3 of 5.
     const forTarget = new Set([target, others[0], others[1]]);
     for (const id of game.order) {
-      const ballot = forTarget.has(id) ? { targetId: target }
+      const ballot = forTarget.has(id)
+        ? { targetId: target }
         : { abstain: true };
       game = castVote(game, id, ballot, START).game;
     }
     game = advance(game, game.vote.lockDeadline);
-    assert.deepEqual(game.lastResult,
-      { kind: VOTE_RESULTS.MISS, targetId: target, round: 1 });
+    assert.deepEqual(game.lastResult, {
+      kind: VOTE_RESULTS.MISS,
+      targetId: target,
+      round: 1,
+    });
   });
 
-  it('clears a missed player, who keeps playing', () => {
+  it("clears a missed player, who keeps playing", () => {
     let game = runTo(newGame(5), PHASES.VOTE);
     const [target] = humansOf(game);
     game = voteAndClose(game, target, 3);
@@ -291,16 +314,18 @@ describe('vote results', () => {
     assert.equal(view.players.find((p) => p.id === target).cleared, true);
   });
 
-  it('announces when nobody reaches the threshold', () => {
+  it("announces when nobody reaches the threshold", () => {
     const game = closeVote(runTo(newGame(5), PHASES.VOTE), START).game;
     const view = getPlayerView(game, roomFor(game), game.order[0], START);
-    assert.equal(view.lastResult.text,
-      'Nobody reached the threshold. Nothing happens.');
+    assert.equal(
+      view.lastResult.text,
+      "Nobody reached the threshold. Nothing happens.",
+    );
   });
 });
 
-describe('win checks', () => {
-  it('humans win when a vote catches the Head', () => {
+describe("win checks", () => {
+  it("humans win when a vote catches the Head", () => {
     let game = runTo(newGame(5), PHASES.VOTE);
     const head = headOf(game);
     game = voteAndClose(game, head, 3);
@@ -313,7 +338,7 @@ describe('win checks', () => {
     assert.equal(game.lastResult.kind, VOTE_RESULTS.CAUGHT);
   });
 
-  it('a catch beats an alien majority in the same round', () => {
+  it("a catch beats an alien majority in the same round", () => {
     let game = newGame(5);
     game = convert(game, humansOf(game).slice(0, 2));
     assert.equal(countAliens(game), game.settings.alienWinCount);
@@ -321,7 +346,7 @@ describe('win checks', () => {
     assert.equal(game.outcome.winner, TEAMS.HUMANS);
   });
 
-  it('aliens win with a majority after a vote that misses', () => {
+  it("aliens win with a majority after a vote that misses", () => {
     let game = newGame(5);
     game = convert(game, humansOf(game).slice(0, 2));
     const [human] = humansOf(game);
@@ -333,7 +358,7 @@ describe('win checks', () => {
     );
   });
 
-  it('a majority reached at night waits for that day\'s vote', () => {
+  it("a majority reached at night waits for that day's vote", () => {
     let game = newGame(5);
     game = convert(game, humansOf(game).slice(0, 1));
     const [last] = humansOf(game);
@@ -346,7 +371,7 @@ describe('win checks', () => {
     assert.equal(game.outcome.reason, OUTCOME_REASONS.MAJORITY);
   });
 
-  it('aliens win when the round limit ends with the Head free', () => {
+  it("aliens win when the round limit ends with the Head free", () => {
     let game = runTo(newGame(5), PHASES.VOTE);
     game = { ...game, round: game.settings.roundLimit };
     game = closeVote(game, START).game;
@@ -356,7 +381,7 @@ describe('win checks', () => {
     );
   });
 
-  it('the game goes on before the round limit', () => {
+  it("the game goes on before the round limit", () => {
     let game = runTo(newGame(5), PHASES.VOTE);
     game = { ...game, round: game.settings.roundLimit - 1 };
     game = closeVote(game, START).game;
@@ -364,25 +389,27 @@ describe('win checks', () => {
     assert.equal(game.outcome, null);
   });
 
-  it('catching the Head in the last round still wins for humans', () => {
+  it("catching the Head in the last round still wins for humans", () => {
     let game = runTo(newGame(5), PHASES.VOTE);
     game = { ...game, round: game.settings.roundLimit };
     game = voteAndClose(game, headOf(game), 3);
     assert.equal(game.outcome.winner, TEAMS.HUMANS);
   });
 
-  it('stops everything once the game is over', () => {
+  it("stops everything once the game is over", () => {
     let game = runTo(newGame(5), PHASES.VOTE);
     game = voteAndClose(game, headOf(game), 3);
     assert.equal(nextDeadline(game), null);
     assert.equal(advance(game, START * 10), game);
-    assert.equal(castVote(game, game.order[0], { abstain: true }, START)
-      .error, 'WRONG_PHASE');
+    assert.equal(
+      castVote(game, game.order[0], { abstain: true }, START).error,
+      "WRONG_PHASE",
+    );
   });
 });
 
-describe('game over view', () => {
-  it('names the Head when caught; youWin follows your team', () => {
+describe("game over view", () => {
+  it("names the Head when caught; youWin follows your team", () => {
     let game = runTo(newGame(5), PHASES.VOTE);
     const head = headOf(game);
     game = voteAndClose(game, head, 3);
@@ -396,7 +423,7 @@ describe('game over view', () => {
     }
   });
 
-  it('keeps the Head secret when aliens win', () => {
+  it("keeps the Head secret when aliens win", () => {
     let game = newGame(5);
     game = convert(game, humansOf(game).slice(0, 2));
     game = closeVote(runTo(game, PHASES.VOTE), START).game;
@@ -406,8 +433,7 @@ describe('game over view', () => {
       const view = getPlayerView(game, room, id, START);
       assert.equal(view.over.head, null);
       assert.equal(view.over.text.includes(`Name ${head}`), false);
-      assert.equal(view.over.youWin,
-        game.players[id].team === TEAMS.ALIENS);
+      assert.equal(view.over.youWin, game.players[id].team === TEAMS.ALIENS);
     }
   });
 });

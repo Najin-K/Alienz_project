@@ -2,16 +2,16 @@
  * @file Phase order and lengths. Rulebook "Round structure": every round
  * runs Night, Dawn, Day, then Vote; every phase has a length except the
  * vote, which has no timer.
- * @author Kevin Tran
+ *
  * @version 1.0
  */
 
-import { PHASES } from '../../../shared/game.js';
+import { PHASES } from "../../../shared/game.js";
 import {
   DAWN_SECONDS,
   DISCUSSION_SECONDS,
   NIGHT_SECONDS,
-} from './constants.js';
+} from "./constants.js";
 
 /** Phase that follows each phase within the round loop. */
 const NEXT_PHASE = Object.freeze({

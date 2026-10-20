@@ -2,17 +2,17 @@
  * @file The player's view of the running game, exactly as the server sent
  * it, plus the actions a player can send. The client never decides
  * outcomes; it sends requests and shows the next view.
- * @author Kevin Tran
+ *
  * @version 1.0
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState } from "react";
 import {
   CLIENT_EVENTS,
   DEV_EVENTS,
   SERVER_EVENTS,
-} from '../../../shared/events.js';
-import { SESSION_STATUS, request, useSocket } from './useSocket.js';
+} from "../../../shared/events.js";
+import { SESSION_STATUS, request, useSocket } from "./useSocket.js";
 
 /**
  * Game view for the current player. Call once, near the top of the app.
@@ -39,8 +39,8 @@ export function useGame() {
 
   // A view belongs to one seat. After leaving and joining or creating a
   // room, the old game's last view must not come back.
-  const isMine = status === SESSION_STATUS.ACTIVE
-    && latest.view?.me.id === playerId;
+  const isMine =
+    status === SESSION_STATUS.ACTIVE && latest.view?.me.id === playerId;
 
   return {
     view: isMine ? latest.view : null,

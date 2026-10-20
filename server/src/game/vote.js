@@ -3,11 +3,11 @@
  * players on one name (voteThreshold); landing on the Head catches them,
  * landing on anyone else is a harmless miss, and otherwise nothing
  * happens. Abstain counts as a ballot but for nobody. Pure.
- * @author Kevin Tran
+ *
  * @version 1.0
  */
 
-import { VOTE_RESULTS } from '../../../shared/game.js';
+import { VOTE_RESULTS } from "../../../shared/game.js";
 
 /**
  * Counts the closed vote.
@@ -24,8 +24,9 @@ export function tallyVote(game) {
       counts.set(targetId, (counts.get(targetId) ?? 0) + 1);
     }
   }
-  const reached = [...counts]
-    .filter(([, count]) => count >= game.settings.voteThreshold);
+  const reached = [...counts].filter(
+    ([, count]) => count >= game.settings.voteThreshold,
+  );
   // More than half can only land on one name; anything else is no result.
   if (reached.length !== 1) {
     return { kind: VOTE_RESULTS.NO_MAJORITY, targetId: null };

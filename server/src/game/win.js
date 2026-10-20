@@ -3,23 +3,19 @@
  * after each vote. A vote that catches the Head beats an alien majority in
  * the same round. Aliens win with a majority of all players, or when the
  * round limit is reached with the Head still free. Pure.
- * @author Kevin Tran
+ *
  * @version 1.0
  */
 
-import {
-  OUTCOME_REASONS,
-  TEAMS,
-  VOTE_RESULTS,
-} from '../../../shared/game.js';
+import { OUTCOME_REASONS, TEAMS, VOTE_RESULTS } from "../../../shared/game.js";
 
 /**
  * @param {object} game Game.
  * @returns {number} Players on the alien team, the Head included.
  */
 export function countAliens(game) {
-  return game.order
-    .filter((id) => game.players[id].team === TEAMS.ALIENS).length;
+  return game.order.filter((id) => game.players[id].team === TEAMS.ALIENS)
+    .length;
 }
 
 /**

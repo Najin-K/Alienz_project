@@ -4,11 +4,11 @@
  * abduction pace). Rulebook sections "Setup", "Voting", "Teams and win
  * conditions", "Conversion, curing, and role changes", and "Tunable
  * variables". Pure: no I/O, randomness passed in.
- * @author Kevin Tran
+ *
  * @version 1.0
  */
 
-import { GAME_ERRORS, TEAMS } from '../../../shared/game.js';
+import { GAME_ERRORS, TEAMS } from "../../../shared/game.js";
 import {
   ABDUCTION_INTERVAL,
   ABDUCTIONS_PER_NIGHT,
@@ -20,9 +20,9 @@ import {
   SMALL_LOBBY_ABDUCTION_INTERVAL,
   STARTING_ALIENS,
   TWO_ABDUCTIONS_MIN_PLAYERS,
-} from './constants.js';
-import { shuffle } from './random.js';
-import { ROLES } from './roles.js';
+} from "./constants.js";
+import { shuffle } from "./random.js";
+import { ROLES } from "./roles.js";
 
 const HALF = 2;
 
@@ -62,12 +62,14 @@ export function checkStart(playerCount) {
  *   abductionsPerNight: number, roundLimit: number }} Settings.
  */
 export function deriveSettings(playerCount) {
-  const abductionInterval = playerCount <= EVERY_OTHER_NIGHT_MAX_PLAYERS
-    ? SMALL_LOBBY_ABDUCTION_INTERVAL
-    : ABDUCTION_INTERVAL;
-  const abductionsPerNight = playerCount >= TWO_ABDUCTIONS_MIN_PLAYERS
-    ? LARGE_LOBBY_ABDUCTIONS
-    : ABDUCTIONS_PER_NIGHT;
+  const abductionInterval =
+    playerCount <= EVERY_OTHER_NIGHT_MAX_PLAYERS
+      ? SMALL_LOBBY_ABDUCTION_INTERVAL
+      : ABDUCTION_INTERVAL;
+  const abductionsPerNight =
+    playerCount >= TWO_ABDUCTIONS_MIN_PLAYERS
+      ? LARGE_LOBBY_ABDUCTIONS
+      : ABDUCTIONS_PER_NIGHT;
   const alienWinCount = moreThanHalf(playerCount);
 
   // "The nights aliens need if every abduction lands": abduction nights

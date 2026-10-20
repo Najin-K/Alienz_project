@@ -3,7 +3,7 @@
  * players is deleted at once. A room whose players are all disconnected
  * gets a grace timer, so someone who just locked their phone can come back;
  * if nobody does, the room is deleted. No socket code lives here.
- * @author Kevin Tran
+ *
  * @version 1.0
  */
 
@@ -11,7 +11,7 @@
 /** @typedef {import('../store/roomStore.js').RoomStore} RoomStore */
 
 const MS_PER_SECOND = 1000;
-const REASON_LAST_PLAYER_LEFT = 'last player left';
+const REASON_LAST_PLAYER_LEFT = "last player left";
 
 /**
  * @param {Room} room Room to check.
@@ -107,8 +107,8 @@ export function createRoomLifecycle(store, { graceMs, log = () => {} }) {
     }, graceMs);
     timers.set(code, timer);
     log(
-      `${code}: nobody connected, deleting in ${graceSeconds}s `
-      + 'unless someone returns',
+      `${code}: nobody connected, deleting in ${graceSeconds}s ` +
+        "unless someone returns",
     );
   }
 

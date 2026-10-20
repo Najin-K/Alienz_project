@@ -3,17 +3,13 @@
  * action, and resolving the night at its end. Rulebook sections "Night
  * resolution order" (the Head abducts), "Head Alien", and "Conversion,
  * curing, and role changes". Pure: the caller passes a copy.
- * @author Kevin Tran
+ *
  * @version 1.0
  */
 
-import {
-  GAME_ERRORS,
-  NIGHT_ACTIONS,
-  TEAMS,
-} from '../../../shared/game.js';
-import { abductedNotice } from './messages.js';
-import { ROLES, getRole } from './roles.js';
+import { GAME_ERRORS, NIGHT_ACTIONS, TEAMS } from "../../../shared/game.js";
+import { abductedNotice } from "./messages.js";
+import { ROLES, getRole } from "./roles.js";
 
 const FIRST_NIGHT = 1;
 
@@ -37,8 +33,9 @@ export function isAbductionNight(game) {
  * @returns {string[]} Valid targets, in lobby order.
  */
 export function abductionTargetIds(game, headId) {
-  return game.order.filter((id) =>
-    id !== headId && game.players[id].team === TEAMS.HUMANS);
+  return game.order.filter(
+    (id) => id !== headId && game.players[id].team === TEAMS.HUMANS,
+  );
 }
 
 /**
@@ -83,10 +80,11 @@ export function validateNightAction(game, playerId, action) {
     return { error: GAME_ERRORS.INVALID_ACTION };
   }
   const { targetIds } = action;
-  const validTargets = Array.isArray(targetIds)
-    && targetIds.length <= prompt.maxTargets
-    && new Set(targetIds).size === targetIds.length
-    && targetIds.every((id) => prompt.targetIds.includes(id));
+  const validTargets =
+    Array.isArray(targetIds) &&
+    targetIds.length <= prompt.maxTargets &&
+    new Set(targetIds).size === targetIds.length &&
+    targetIds.every((id) => prompt.targetIds.includes(id));
   if (!validTargets) {
     return { error: GAME_ERRORS.INVALID_TARGET };
   }
@@ -104,8 +102,9 @@ export function validateNightAction(game, playerId, action) {
 export function resolveNight(game) {
   /** @type {Record<string, object[]>} */
   const notices = {};
-  const abduction = Object.values(game.night.actions)
-    .find((action) => action.kind === NIGHT_ACTIONS.ABDUCT);
+  const abduction = Object.values(game.night.actions).find(
+    (action) => action.kind === NIGHT_ACTIONS.ABDUCT,
+  );
   for (const targetId of abduction?.targetIds ?? []) {
     const target = game.players[targetId];
     if (target.team !== TEAMS.HUMANS) {

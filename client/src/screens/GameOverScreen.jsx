@@ -2,7 +2,7 @@
  * @file Game over: who won and why, as the server tells it. The Head is
  * named only when a vote caught them. Players win or lose with the team
  * they're on at the end.
- * @author Kevin Tran
+ * 
  * @version 1.0
  */
 
