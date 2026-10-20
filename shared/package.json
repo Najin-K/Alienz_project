@@ -1,0 +1,7 @@
+{
+  "name": "alienz-shared",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Constants shared by the Alienz server and client.",
+  "type": "module"
+}
