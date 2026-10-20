@@ -1,0 +1,14 @@
+# Both images build from the repo root; keep the build context small and
+# keep local installs, builds, and secrets out of the images.
+**/node_modules
+**/dist
+**/dist-ssr
+**/coverage
+**/*.log
+.git
+.env
+.env.*
+!.env.example
+.vscode
+.idea
+.DS_Store

@@ -1,0 +1,30 @@
+# Serves the built client and forwards API and Socket.IO traffic to the
+# server, so phones only need one address. ${SERVER_HOST} and ${PORT} are
+# filled in from the container environment at startup.
+
+server {
+  listen 80;
+  server_name _;
+
+  root /usr/share/nginx/html;
+  index index.html;
+
+  location /api/ {
+    proxy_pass http://${SERVER_HOST}:${PORT};
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+  }
+
+  location /socket.io/ {
+    proxy_pass http://${SERVER_HOST}:${PORT};
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+  }
+
+  location / {
+    try_files $uri /index.html;
+  }
+}

@@ -3,31 +3,38 @@
 A mobile-first, browser-based social deduction game. Players join a room
 from their phones and play together in the same physical space.
 
-**Status:** gameplay Milestone 4 of 5. The rulebook (in the separate
-context folder) is the source of truth for every rule.
+**Status:** Demo 1, the core game from lobby to win screen with the three
+basic roles. The team's rulebook is the source of truth for every rule.
 
-Every v1 role is playable: the Head Alien, the alien roles the Head hands
-out (Regular Alien, Jammer, Hypnotist, Incubator, Hive Mind), and the human
-roles (Civilian, Tinfoil Hatter, Conspiracy Theorist, Doctor, Twins,
-Hunter, Radio Operator). The host picks roles in the lobby (or taps
-"Use recommended roles"), then starts at 5 to 20 players.
-
-- Rounds run Night → Dawn → Day → Vote on the rulebook timers.
-- Night actions resolve in the rulebook's order: Jammer, Tinfoil Hatter,
-  Hunter, Head abduction, Incubator, Hypnotist, Conspiracy Theorist,
-  Doctor, eggs hatching, then Dawn (private notices, Hive Mind message,
-  Radio Operator static). An action chosen at night still happens even if
-  its player was abducted earlier that night.
-- Anyone without a night action gets the fake "pick a player" button.
-- Voting: more than half of all players on one name catches the Head or
-  clears an innocent player. After each vote, aliens win with a majority
-  or when the round limit ends with the Head free. The Hunter's trap ends
-  the game the moment it fires.
-- Game Over shows who won and why; the Head is named only when caught by
-  a vote or the trap.
-
-Coming next (Milestone 5): the disconnect pause and vote to continue,
-leaving mid-game, and Play Again.
+- **Roles:** one random player starts as the Head Alien; everyone else is
+  a Civilian. Each human the Head abducts becomes a Regular Alien. Only
+  the Head knows who the aliens are; Regular Aliens don't know the Head or
+  each other.
+- **Lobby:** create a room or join one with its 4-letter code. The host
+  starts the game once 5 to 20 players are in.
+- **Rounds** run Night → Dawn → Day → Vote on the rulebook timers (45 s,
+  15 s, and 180 s; the vote has no timer).
+- **Night:** on abduction nights the Head may abduct or skip (every other
+  night at 5 to 6 players, starting with Night 1; one player per night at
+  7 to 15; two at 16 to 20). Everyone else gets a "pick a player" button
+  that looks the same and does nothing, so screens give nothing away.
+- **Dawn:** each player reads their own news in private; an abducted
+  player learns they are now a Regular Alien.
+- **Vote:** everyone picks a name or Abstain. A name needs more than half
+  of all players. On the Head, humans win; on anyone else, the app says
+  they are not the Head Alien and they keep playing (nobody is
+  eliminated). The vote closes 5 seconds after every connected player has
+  voted, or when the host closes it.
+- **Winning:** humans win when a vote catches the Head. After each vote,
+  aliens win if they are the majority of all players, or if the round
+  limit is reached with the Head still free.
+- **Game Over** shows who won and why; the Head is named only when caught.
+  The host's **Play again** brings everyone back to the lobby with the
+  same room code.
+- Your role is on every game screen behind a tap-to-reveal card, so
+  people nearby can't glance at it.
+- Disconnects never pause the game. A player whose phone drops still
+  counts as a player and gets their seat back when they return.
 
 ## Stack
 
@@ -44,7 +51,8 @@ leaving mid-game, and Play Again.
 .
 ├── .env.example        # every setting, with defaults
 ├── docker-compose.yml
-├── shared/             # event names, phases, error codes (both sides)
+├── shared/             # event names, phases, error codes, role text
+│                       #   (used by both sides)
 ├── server/
 │   ├── src/
 │   │   ├── index.js    # Express + Socket.IO entry point
@@ -62,7 +70,7 @@ leaving mid-game, and Play Again.
     └── src/
         ├── hooks/      # useSocket (connection), useLobby, useGame
         ├── screens/    # Home, Lobby, Night, Dawn, Day, Vote, GameOver
-        ├── components/ # RoleCard, RolePicker, PlayerPicker, Countdown…
+        ├── components/ # RoleCard, PlayerPicker, Countdown…
         └── styles/     # design tokens + global styles
 ```
 
@@ -118,11 +126,12 @@ explicitly; it is in `.env.example`), the server turns on dev tools and
 the client shows a dashed "Dev tools" panel:
 
 - **Add bots up to the minimum** (lobby): fills the room to 5 players.
-  Bots act on their own: at Night they pick the first choice(s) listed
-  (a bot Head abducts the first human as a Regular Alien; a bot Hunter
-  never sets the trap); at Vote they abstain until the host votes, then
-  copy the host's vote, so you can steer a result.
+  Bots act on their own: at Night they pick the first player listed (a
+  bot Head abducts the first human); at Vote they abstain until the host
+  votes, then copy the host's vote, so you can steer a result.
 - **Show all roles** (in game): lists everyone's role.
+- **Skip discussion** (host only, during the Day): tap it, then tap
+  again to confirm, and the Vote starts at once. Not a rulebook rule.
 - **End game** (in game): returns everyone to the lobby.
 
 Set `DEV_PHASE_SECONDS=5` in `.env` to make Night, Dawn, and Day last 5
@@ -130,8 +139,8 @@ seconds each instead of 45 / 15 / 180. Production (`NODE_ENV=production`,
 as in Docker) never registers the dev tools, and production builds of the
 client don't contain the panel.
 
-In dev you can also preview screens that need no game data with
-`?screen=home`, `?screen=lobby`, or `?screen=gameOver`.
+In dev you can also preview the screens that need no game data with
+`?screen=home` or `?screen=lobby`.
 
 ## Docker
 
@@ -179,6 +188,8 @@ Refreshing the page, or locking the phone and coming back, keeps the
 player in the same room with the same name. The session token is stored
 in the browser's localStorage.
 
+Keep your screen on during a game.
+
 ## Configuration
 
 All settings come from environment variables; see `.env.example`.
@@ -207,15 +218,14 @@ error codes are in `shared/lobby.js` and `shared/game.js`.
 | `room:join`      | client -> server   | `{ roomCode, name }`               |
 | `room:leave`     | client -> server   | `{}`                               |
 | `session:resume` | client -> server   | `{ sessionToken }`                 |
-| `roles:set`      | host -> server     | `{ roles: { [roleId]: copies } }`  |
 | `game:start`     | host -> server     | `{}`                               |
-| `night:action`   | client -> server   | `{ kind, targetIds }` (`[]` = skip); Head adds `roleIds`, Hive Mind sends `text`, Hunter sends `set` |
+| `night:action`   | client -> server   | `{ kind, targetIds }` (`[]` = skip) |
 | `vote:cast`      | client -> server   | `{ targetId }` or `{ abstain: true }` |
 | `vote:close`     | host -> server     | `{}`                               |
 | `game:playAgain` | host -> server     | `{}` (after Game Over)             |
-| `lobby:update`   | server -> room     | public lobby (players, roles, start check) |
+| `lobby:update`   | server -> room     | public lobby (players, start check) |
 | `game:view`      | server -> 1 player | that player's view, or `null`      |
-| `dev:*`          | dev only           | `addBots`, `revealAll`, `endGame`  |
+| `dev:*`          | dev only           | `addBots`, `revealAll`, `endGame`, `skipDay` (host, Day) |
 
 Session tokens are only ever sent to the player they belong to. Lobby
 updates carry each player's id, name, host flag, and connection status.
@@ -241,11 +251,12 @@ sent, and nobody receives another player's role, night action, or ballot.
   - In dev, the server logs `[rooms]` lines for create, cleanup timer
     start/cancel, and delete. To watch it quickly, set
     `ROOM_CLEANUP_GRACE_SECONDS=10` in `.env`.
-- If the host leaves, the player who joined earliest becomes host.
+- If the host leaves the room (from the lobby or after Game Over), the
+  player who joined earliest becomes host.
 - Names must be unique within a room (ignoring case).
-- Nobody can join a room while its game is running. Leaving mid-game is
-  blocked until Milestone 5 adds the rulebook's disconnect rules; closing
-  the tab still works, and reopening it returns you to the game.
+- Nobody can join or leave a room while its game is running. Closing the
+  tab doesn't leave: reopening it returns you to your seat.
 - After Game Over, players can leave and new players can join; the host's
-  **Play again** returns everyone to the lobby in the same room, keeping
-  the players and the role setup.
+  **Play again** returns everyone to the lobby in the same room. All
+  per-game state (roles, votes, rounds, notices) is cleared, and Start
+  checks for 5 to 20 players again.
