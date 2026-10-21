@@ -3,7 +3,7 @@
  * vote results, and the game-over line. Wording follows the rulebook where
  * it gives exact words ("Voting": "[Name] is not the Head Alien") and the
  * wording agreed with Kevin otherwise (Rule Question 15).
- * @author Kevin Tran
+ *
  * @version 1.0
  */
 

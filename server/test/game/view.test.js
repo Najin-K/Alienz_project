@@ -2,7 +2,7 @@
  * @file Unit tests for getPlayerView: a player never sees another
  * player's role, team, night action, or ballot, except where the rulebook
  * allows it (the Head sees the aliens).
- * @author Kevin Tran
+ *
  * @version 1.0
  */
 

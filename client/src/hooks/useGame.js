@@ -2,7 +2,7 @@
  * @file The player's view of the running game, exactly as the server sent
  * it, plus the actions a player can send. The client never decides
  * outcomes; it sends requests and shows the next view.
- * @author Kevin Tran
+ *
  * @version 1.0
  */
 

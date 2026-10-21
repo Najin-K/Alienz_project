@@ -2,7 +2,7 @@
  * @file Lobby state and actions: the live lobby (players and start check)
  * plus create, join, leave, and the host's start action. Builds on the
  * shared connection from useSocket.js.
- * @author Kevin Tran
+ *
  * @version 1.0
  */
 

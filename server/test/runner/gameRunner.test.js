@@ -3,7 +3,7 @@
  * room, and Play Again, driven through the in-memory store with a stub
  * Socket.IO server. Uses node:test fake timers (setTimeout and Date), so
  * no test waits in real time. Rulebook "Lobby, disconnects, and joining".
- * @author Kevin Tran
+ *
  * @version 1.0
  */
 

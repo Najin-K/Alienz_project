@@ -2,7 +2,7 @@
  * @file Hides secret info until the player taps it, so people nearby
  * cannot glance at it. Tap again to hide. While hidden, the secret is not
  * rendered at all.
- * @author Kevin Tran
+ *
  * @version 1.0
  */
 

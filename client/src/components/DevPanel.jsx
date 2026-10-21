@@ -3,7 +3,7 @@
  * game. Rendered only when
  * import.meta.env.DEV is true, so production builds drop it; the server
  * also ignores these requests outside NODE_ENV=development.
- * @author Kevin Tran
+ *
  * @version 1.0
  */
 

@@ -2,7 +2,7 @@
  * @file Unit tests for game setup: the start check, dealing, and the
  * numbers fixed at the start. Rulebook "Setup", "Voting", and "Tunable
  * variables".
- * @author Kevin Tran
+ *
  * @version 1.0
  */
 

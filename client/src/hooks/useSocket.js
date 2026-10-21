@@ -3,7 +3,7 @@
  * player's session token (localStorage, with an in-memory fallback) and,
  * on every connect or reconnect, asks the server to resume that session.
  * That is what puts a refreshed or unlocked phone back in the same room.
- * @author Kevin Tran
+ *
  * @version 1.0
  */
 

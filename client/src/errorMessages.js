@@ -1,6 +1,6 @@
 /**
  * @file Player-facing text for every error code the server can send.
- * @author Kevin Tran
+ *
  * @version 1.0
  */
 

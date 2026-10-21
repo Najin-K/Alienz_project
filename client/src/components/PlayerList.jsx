@@ -1,6 +1,6 @@
 /**
  * @file Lobby player list: names, host badge, and who is reconnecting.
- * @author Kevin Tran
+ *
  * @version 1.0
  */
 

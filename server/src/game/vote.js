@@ -3,7 +3,7 @@
  * players on one name (voteThreshold); landing on the Head catches them,
  * landing on anyone else is a harmless miss, and otherwise nothing
  * happens. Abstain counts as a ballot but for nobody. Pure.
- * @author Kevin Tran
+ *
  * @version 1.0
  */
 

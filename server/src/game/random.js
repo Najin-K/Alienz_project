@@ -1,7 +1,7 @@
 /**
  * @file Randomness for game logic. Game functions take a random source as
  * an argument so they stay pure and tests can seed them.
- * @author Kevin Tran
+ *
  * @version 1.0
  */
 

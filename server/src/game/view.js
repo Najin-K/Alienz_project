@@ -6,7 +6,7 @@
  * - The Head sees every alien ("Head Alien").
  * - When a vote catches the Head, everyone learns who it was ("Voting").
  * Vote results and the game's ending are public. Pure: no I/O.
- * @author Kevin Tran
+ *
  * @version 1.0
  */
 

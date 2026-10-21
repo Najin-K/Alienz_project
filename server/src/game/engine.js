@@ -7,7 +7,7 @@
  * Head's abduction and the fake button for idle players), night
  * resolution (night.js), the vote ("Voting"), and win checks after each
  * vote (win.js).
- * @author Kevin Tran
+ *
  * @version 1.0
  */
 

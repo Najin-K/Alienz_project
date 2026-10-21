@@ -1,7 +1,7 @@
 /**
  * @file Shared screen frame: title, scrolling body, and an optional footer
  * for the screen's main actions.
- * @author Kevin Tran
+ *
  * @version 1.0
  */
 

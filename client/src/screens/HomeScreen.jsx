@@ -1,6 +1,6 @@
 /**
  * @file Home screen: enter a name, then create a room or join one by code.
- * @author Kevin Tran
+ *
  * @version 1.0
  */
 

@@ -2,7 +2,7 @@
  * @file Unit tests for room cleanup (lobby/roomLifecycle.js), driven
  * through the lobby service and the in-memory store. Uses node:test fake
  * timers, so no test waits in real time. Run with `npm test`.
- * @author Kevin Tran
+ *
  * @version 1.0
  */
 

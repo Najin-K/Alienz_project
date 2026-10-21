@@ -2,7 +2,7 @@
  * @file Screen ids, the component for each, and which screen each game
  * phase uses. App.jsx picks one from state; in dev builds, ?screen=<id>
  * previews the screens that need no game data (home, lobby).
- * @author Kevin Tran
+ *
  * @version 1.0
  */
 

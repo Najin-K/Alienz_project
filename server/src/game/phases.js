@@ -2,7 +2,7 @@
  * @file Phase order and lengths. Rulebook "Round structure": every round
  * runs Night, Dawn, Day, then Vote; every phase has a length except the
  * vote, which has no timer.
- * @author Kevin Tran
+ *
  * @version 1.0
  */
 

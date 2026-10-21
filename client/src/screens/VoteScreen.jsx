@@ -3,7 +3,7 @@
  * until the vote closes. It closes 5 seconds after every connected player
  * has voted, or when the host closes it. Only your own ballot and a count
  * are shown.
- * @author Kevin Tran
+ *
  * @version 1.0
  */
 

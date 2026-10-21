@@ -3,7 +3,7 @@
  * action, and resolving the night at its end. Rulebook sections "Night
  * resolution order" (the Head abducts), "Head Alien", and "Conversion,
  * curing, and role changes". Pure: the caller passes a copy.
- * @author Kevin Tran
+ *
  * @version 1.0
  */
 

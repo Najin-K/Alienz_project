@@ -4,7 +4,7 @@
  * abduction pace). Rulebook sections "Setup", "Voting", "Teams and win
  * conditions", "Conversion, curing, and role changes", and "Tunable
  * variables". Pure: no I/O, randomness passed in.
- * @author Kevin Tran
+ *
  * @version 1.0
  */
 

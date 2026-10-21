@@ -3,7 +3,7 @@
  * players is deleted at once. A room whose players are all disconnected
  * gets a grace timer, so someone who just locked their phone can come back;
  * if nobody does, the room is deleted. No socket code lives here.
- * @author Kevin Tran
+ *
  * @version 1.0
  */
 

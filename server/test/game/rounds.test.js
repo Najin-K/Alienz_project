@@ -3,7 +3,7 @@
  * results (threshold edge cases and ties), and every win check. Rulebook
  * "Head Alien", "Conversion, curing, and role changes", "Voting", and
  * "Teams and win conditions".
- * @author Kevin Tran
+ *
  * @version 1.0
  */
 

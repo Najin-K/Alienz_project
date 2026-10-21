@@ -2,7 +2,7 @@
  * @file Unit tests for disconnects: the game never pauses, a disconnected
  * player still counts, and the vote's lock-in doesn't wait for them.
  * Rulebook "Lobby, disconnects, and joining" and "Voting".
- * @author Kevin Tran
+ *
  * @version 1.0
  */
 

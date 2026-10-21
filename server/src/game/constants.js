@@ -2,7 +2,7 @@
  * @file Rule values. Every number here comes from the rulebook (Alienz
  * Master Rules, in the context folder); each comment names the section.
  * Change a value here, never inline in game code.
- * @author Kevin Tran
+ *
  * @version 1.0
  */
 

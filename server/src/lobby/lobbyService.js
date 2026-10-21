@@ -5,7 +5,7 @@
  * Every change is reported to the room lifecycle (roomLifecycle.js), which
  * deletes rooms nobody is using. No socket code lives here; see
  * sockets/lobbyHandlers.js.
- * @author Kevin Tran
+ *
  * @version 1.0
  */
 

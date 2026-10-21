@@ -6,7 +6,7 @@
  * - Bots that act on their own: their first night choice, and at Vote
  *   they copy the host's ballot (Abstain until the host votes).
  * - A list of everyone's role.
- * @author Kevin Tran
+ *
  * @version 1.0
  */
 

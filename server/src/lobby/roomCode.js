@@ -1,6 +1,6 @@
 /**
  * @file Generates short, easy-to-type room codes.
- * @author Kevin Tran
+ *
  * @version 1.0
  */
 

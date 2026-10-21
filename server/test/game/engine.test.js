@@ -1,7 +1,7 @@
 /**
  * @file Unit tests for the phase loop, night prompts, and vote mechanics
  * in engine.js. Rulebook "Round structure" and "Voting".
- * @author Kevin Tran
+ *
  * @version 1.0
  */
 

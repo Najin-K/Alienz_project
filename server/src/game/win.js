@@ -3,7 +3,7 @@
  * after each vote. A vote that catches the Head beats an alien majority in
  * the same round. Aliens win with a majority of all players, or when the
  * round limit is reached with the Head still free. Pure.
- * @author Kevin Tran
+ *
  * @version 1.0
  */
 
