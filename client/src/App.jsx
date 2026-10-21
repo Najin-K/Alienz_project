@@ -3,7 +3,7 @@
  * a room, the game phase's screen when the server has sent a game view,
  * otherwise the Lobby. In dev builds, ?screen=<id> previews the screens
  * that need no game data (see screens/index.js).
- * 
+ *
  * @version 1.0
  */
 

@@ -2,7 +2,7 @@
  * @file Host-only button that ends the current phase early. It needs two
  * taps: the first asks, the second sends. Mounted per screen, so changing
  * phase clears a half-done confirm.
- * 
+ *
  * @version 1.0
  */
 

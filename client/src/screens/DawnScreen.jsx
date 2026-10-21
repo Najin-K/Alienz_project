@@ -2,7 +2,7 @@
  * @file Dawn: private news for this player only (rulebook "Private
  * notifications"). The news sits behind TapToReveal, and players with no
  * news see the same card, so a glance gives nothing away.
- * 
+ *
  * @version 1.0
  */
 

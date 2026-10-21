@@ -2,7 +2,7 @@
  * @file Vite config. Reads the repo-root .env, serves on every network
  * interface so phones on the same Wi-Fi can connect, and proxies /api and
  * /socket.io to the server so the browser only ever talks to one origin.
- * @author Kevin Tran
+ *
  * @version 1.0
  */
 

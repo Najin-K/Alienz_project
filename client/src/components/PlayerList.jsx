@@ -1,6 +1,6 @@
 /**
  * @file Lobby player list: names, host badge, and who is reconnecting.
- * 
+ *
  * @version 1.0
  */
 

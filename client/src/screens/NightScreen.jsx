@@ -4,7 +4,7 @@
  * Head's abduction on abduction nights and the fake button for everyone
  * else, so a glance at a screen gives nothing away. Picks can change until
  * dawn.
- * 
+ *
  * @version 1.0
  */
 

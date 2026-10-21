@@ -2,7 +2,7 @@
  * @file The player's secret role card, hidden behind TapToReveal. Shown on
  * every game screen. The Head's list of aliens lives here too, since it is
  * secret.
- * 
+ *
  * @version 1.0
  */
 

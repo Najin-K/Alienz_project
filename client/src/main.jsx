@@ -1,6 +1,6 @@
 /**
  * @file Client entry point: loads global styles and mounts the app.
- * 
+ *
  * @version 1.0
  */
 

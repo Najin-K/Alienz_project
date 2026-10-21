@@ -1,7 +1,7 @@
 /**
  * @file A list of players to pick from, with large tap targets. Used for
  * night actions and votes. The parent decides what a tap does.
- * 
+ *
  * @version 1.0
  */
 
