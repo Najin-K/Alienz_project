@@ -11,11 +11,26 @@ import { OUTCOME_REASONS, TEAMS, VOTE_RESULTS } from "../../../shared/game.js";
 
 /**
  * @param {object} game Game.
- * @returns {number} Players on the alien team, the Head included.
+ * @returns {number} Players on the alien team, the Head included. Egg
+ *   carriers still count as human (rulebook "Incubator").
  */
 export function countAliens(game) {
   return game.order.filter((id) => game.players[id].team === TEAMS.ALIENS)
     .length;
+}
+
+/**
+ * The alien-majority check. Runs after each vote, and right away when a
+ * player is kicked or leaves ("Teams and win conditions").
+ *
+ * @param {object} game Game.
+ * @returns {{ winner: string, reason: string }|null} The aliens' win, or
+ *   null.
+ */
+export function checkAlienMajority(game) {
+  return countAliens(game) >= game.settings.alienWinCount
+    ? { winner: TEAMS.ALIENS, reason: OUTCOME_REASONS.MAJORITY }
+    : null;
 }
 
 /**
@@ -30,8 +45,9 @@ export function checkWinAfterVote(game, result) {
   if (result.kind === VOTE_RESULTS.CAUGHT) {
     return { winner: TEAMS.HUMANS, reason: OUTCOME_REASONS.VOTE };
   }
-  if (countAliens(game) >= game.settings.alienWinCount) {
-    return { winner: TEAMS.ALIENS, reason: OUTCOME_REASONS.MAJORITY };
+  const majority = checkAlienMajority(game);
+  if (majority) {
+    return majority;
   }
   if (game.round >= game.settings.roundLimit) {
     return { winner: TEAMS.ALIENS, reason: OUTCOME_REASONS.ROUND_LIMIT };

@@ -10,7 +10,7 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { PHASES } from "../../../shared/game.js";
+import { GAME_ERRORS, PHASES } from "../../../shared/game.js";
 import {
   LOBBY_ERRORS,
   NAME_MAX_LENGTH,
@@ -19,7 +19,14 @@ import {
   normalizeRoomCode,
 } from "../../../shared/lobby.js";
 import { MAX_PLAYERS, MIN_PLAYERS } from "../game/constants.js";
-import { checkStart } from "../game/setup.js";
+import { COPIES, getRole, selectableRoles } from "../game/roles.js";
+import {
+  checkStart,
+  compactRoleSetup,
+  getAvailablePreset,
+  publicRoleList,
+  validateRoleSetup,
+} from "../game/setup.js";
 import { generateRoomCode } from "./roomCode.js";
 
 /** @typedef {import('../store/roomStore.js').Room} Room */
@@ -44,12 +51,20 @@ import { generateRoomCode } from "./roomCode.js";
  * @property {string} roomCode Room code.
  * @property {string} hostId Host's player id.
  * @property {PublicPlayer[]} players Players in join order.
+ * @property {boolean} inGame Whether a game is running.
+ * @property {Record<string, number>} roleSetup Host's role choices.
+ * @property {object[]} roleOptions Roles the host can pick, with limits
+ *   and whether this build can play them yet.
+ * @property {Record<string, number>} recommendedSetup Rulebook preset for
+ *   the current lobby size, limited to available roles.
  * @property {{ minPlayers: number, maxPlayers: number,
  *   error: string|null }} startCheck Why Start is disabled, if it is.
  */
 
 /** How many fresh codes to try before giving up on creating a room. */
 const MAX_ROOM_CODE_ATTEMPTS = 20;
+/** Copy limit shown for one-per-lobby roles and the Twins pair. */
+const SINGLE_COPY = 1;
 
 /**
  * @param {string} error A LOBBY_ERRORS code.
@@ -152,10 +167,32 @@ export function createLobbyService(store, lifecycle) {
         connected: player.connected,
         isBot: Boolean(player.isBot),
       })),
+      inGame: isGameRunning(room),
+      roleSetup: room.roleSetup,
+      roleList: publicRoleList(room.roleSetup).map(({ roleId, copies }) => ({
+        id: roleId,
+        name: getRole(roleId).name,
+        team: getRole(roleId).team,
+        copies,
+      })),
+      roleOptions: selectableRoles().map((role) => ({
+        id: role.id,
+        name: role.name,
+        team: role.team,
+        maxCopies:
+          role.copies === COPIES.ONE_OR_MORE ? MAX_PLAYERS : SINGLE_COPY,
+        isPair: role.copies === COPIES.PAIR,
+        pairedWith: role.pairedWith
+          ? { id: role.pairedWith, name: getRole(role.pairedWith).name }
+          : null,
+        available: role.available,
+        summary: role.summary,
+      })),
+      recommendedSetup: getAvailablePreset(room.players.length),
       startCheck: {
         minPlayers: MIN_PLAYERS,
         maxPlayers: MAX_PLAYERS,
-        error: checkStart(room.players.length),
+        error: checkStart(room.players.length, room.roleSetup),
       },
     };
   }
@@ -178,6 +215,7 @@ export function createLobbyService(store, lifecycle) {
         hostId: player.id,
         createdAt: Date.now(),
         players: [player],
+        roleSetup: {},
         game: null,
       });
       if (room) {
@@ -237,8 +275,10 @@ export function createLobbyService(store, lifecycle) {
   /**
    * Removes the player from their room. Deletes the room when no people
    * are left, and hands host to the earliest joiner when the host leaves.
-   * Nobody can leave while their room's game is running; after Game Over
-   * anyone can.
+   * A player in a running game leaves the game first ("Leave game", see
+   * the game runner); players waiting in the lobby during a game (kicked
+   * or left) and everyone after Game Over can leave the room ("Lobby,
+   * disconnects, and joining").
    *
    * @param {{ sessionToken: string }} request Request.
    * @returns {Promise<object>} { ok, roomCode, room } where room is null
@@ -250,7 +290,8 @@ export function createLobbyService(store, lifecycle) {
       return fail(LOBBY_ERRORS.NOT_IN_ROOM);
     }
     const { roomCode, playerId } = location;
-    if (isGameRunning(await store.getRoom(roomCode))) {
+    const current = await store.getRoom(roomCode);
+    if (isGameRunning(current) && current.game.order.includes(playerId)) {
       return fail(LOBBY_ERRORS.GAME_IN_PROGRESS);
     }
     let room = await store.removePlayer(roomCode, playerId);
@@ -329,6 +370,39 @@ export function createLobbyService(store, lifecycle) {
     return updated;
   }
 
+  /**
+   * Replaces the host's role choices (rulebook "Setup": the host picks
+   * which roles are in the game). Only the host may do this, and only in
+   * the lobby. Lobby size is checked at Start, not here.
+   *
+   * @param {{ roomCode: string, playerId: string, roleSetup: unknown }}
+   *   request Request.
+   * @returns {Promise<object>} { ok, room }.
+   */
+  async function setRoleSetup({ roomCode, playerId, roleSetup }) {
+    const room = await store.getRoom(roomCode);
+    if (!room) {
+      return fail(LOBBY_ERRORS.NOT_IN_ROOM);
+    }
+    if (room.hostId !== playerId) {
+      return fail(GAME_ERRORS.NOT_HOST);
+    }
+    if (room.game) {
+      return fail(GAME_ERRORS.ALREADY_IN_GAME);
+    }
+    const error = validateRoleSetup(roleSetup);
+    if (error) {
+      return fail(error);
+    }
+    const updated = await store.setRoleSetup(
+      roomCode,
+      compactRoleSetup(roleSetup),
+    );
+    return updated
+      ? { ok: true, room: updated }
+      : fail(LOBBY_ERRORS.NOT_IN_ROOM);
+  }
+
   return {
     toPublicLobby,
     createRoom,
@@ -336,5 +410,6 @@ export function createLobbyService(store, lifecycle) {
     leaveRoom,
     resumeSession,
     markDisconnected,
+    setRoleSetup,
   };
 }

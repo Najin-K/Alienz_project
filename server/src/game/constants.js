@@ -57,3 +57,27 @@ export const ABDUCTIONS_PER_NIGHT = 1;
 
 /** Number of aliens a game starts with: the Head. "Setup" (Dealing). */
 export const STARTING_ALIENS = 1;
+
+/** Players a Conspiracy Theorist checks each night. "Conspiracy Theorist". */
+export const CONSPIRACY_PICKS = 3;
+
+/** Hive Mind message length. "Tunable variables". */
+export const HIVE_MIND_CHAR_LIMIT = 100;
+
+/** Share of letters blacked out for the Radio Operator, in percent. */
+export const RADIO_STATIC_PERCENT = 20;
+
+/** Nights until an egg hatches. "Tunable variables". */
+export const INCUBATION_NIGHTS = 2;
+
+/** Rounds a cured player can't be abducted. "Tunable variables". */
+export const CURED_SAFE_ROUNDS = 1;
+
+/** Nights in a row the Tinfoil Hatter can pick one player. */
+export const HATTER_MAX_REPEAT = 2;
+
+/** Nights in a row the Doctor can heal one player. */
+export const DOCTOR_MAX_REPEAT = 1;
+
+/** Nights in a row the Jammer can pick one player. */
+export const JAMMER_MAX_REPEAT = 1;
