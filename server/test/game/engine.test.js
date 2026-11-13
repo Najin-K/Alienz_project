@@ -7,7 +7,12 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { GAME_ERRORS, NIGHT_ACTIONS, PHASES } from "../../../shared/game.js";
+import {
+  GAME_ERRORS,
+  NIGHT_ACTIONS,
+  PHASES,
+  TEAMS,
+} from "../../../shared/game.js";
 import {
   DAWN_SECONDS,
   DISCUSSION_SECONDS,
@@ -25,6 +30,7 @@ import {
   submitNightAction,
 } from "../../src/game/engine.js";
 import { createSeededRandom } from "../../src/game/random.js";
+import { ROLES } from "../../src/game/roles.js";
 
 const SECOND = 1000;
 const START = 1_000_000;
@@ -36,6 +42,7 @@ function newGame(options = {}) {
   return createGame({
     id: "game-1",
     playerIds: Array.from({ length: PLAYER_COUNT }, (_, i) => `p${i + 1}`),
+    roleSetup: {},
     random: createSeededRandom(1),
     now: START,
     ...options,
@@ -84,6 +91,14 @@ describe("createGame", () => {
     assert.equal(game.vote, null);
     assert.equal(game.lastResult, null);
     assert.equal(game.outcome, null);
+  });
+
+  it("lists the Head and the picked roles publicly", () => {
+    const game = newGame({ roleSetup: { [ROLES.DOCTOR]: 1 } });
+    assert.deepEqual(game.roleList, [
+      { roleId: ROLES.HEAD_ALIEN, copies: 1 },
+      { roleId: ROLES.DOCTOR, copies: 1 },
+    ]);
   });
 
   it("fixes the settings for this lobby size", () => {
@@ -304,9 +319,33 @@ describe("voting mechanics", () => {
   });
 });
 
-describe("host skip phase", () => {
+describe("dev skip phase", () => {
   const dawn = advance(newGame(), START + NIGHT_SECONDS * SECOND);
   const day = advance(dawn, dawn.deadline);
+
+  it("ends the Night early and resolves it, like its timer", () => {
+    const night = newGame();
+    const [target] = humansOf(night);
+    const planned = submitNightAction(night, headOf(night), {
+      kind: NIGHT_ACTIONS.ABDUCT,
+      targetIds: [target],
+    }).game;
+    const skippedAt = START + SECOND;
+    const game = skipPhase(planned, skippedAt).game;
+    assert.equal(game.phase, PHASES.DAWN);
+    assert.equal(game.round, 1);
+    assert.equal(game.deadline, skippedAt + DAWN_SECONDS * SECOND);
+    assert.equal(game.players[target].team, TEAMS.ALIENS);
+    assert.equal(planned.phase, PHASES.NIGHT, "input game unchanged");
+  });
+
+  it("ends Dawn early and starts a full Day", () => {
+    const skippedAt = dawn.deadline - SECOND;
+    const game = skipPhase(dawn, skippedAt).game;
+    assert.equal(game.phase, PHASES.DAY);
+    assert.equal(game.round, dawn.round);
+    assert.equal(game.deadline, skippedAt + DISCUSSION_SECONDS * SECOND);
+  });
 
   it("ends the Day early and starts a fresh Vote, same round", () => {
     const game = skipPhase(day, day.deadline - SECOND).game;
@@ -314,24 +353,32 @@ describe("host skip phase", () => {
     assert.equal(game.round, day.round);
     assert.equal(game.deadline, null);
     assert.deepEqual(game.vote.ballots, {});
+    assert.equal(nextDeadline(game), null, "no timer until ballots are in");
     assert.equal(day.phase, PHASES.DAY, "input game unchanged");
   });
 
-  it("ends Dawn early and starts the Day", () => {
-    const game = skipPhase(dawn, dawn.deadline - SECOND).game;
-    assert.equal(game.phase, PHASES.DAY);
-    assert.ok(game.deadline > dawn.deadline - SECOND);
-  });
-
-  it("ends the Night early, resolving it into Dawn", () => {
-    const game = skipPhase(newGame(), START + SECOND).game;
-    assert.equal(game.phase, PHASES.DAWN);
-  });
-
-  it("does not skip the Vote (it is closed instead)", () => {
-    assert.equal(
-      skipPhase(toVote(newGame()), START).error,
-      GAME_ERRORS.WRONG_PHASE,
+  it("closes the Vote like the host can, missing ballots as Abstain", () => {
+    const vote = toVote(newGame());
+    const [voter, target] = humansOf(vote);
+    const voted = castVote(
+      vote,
+      voter,
+      { targetId: target },
+      START + LATER,
+    ).game;
+    assert.deepEqual(
+      skipPhase(voted, START + LATER).game,
+      closeVote(voted, START + LATER).game,
     );
+  });
+
+  it("does nothing after Game Over", () => {
+    let game = toVote(newGame());
+    for (const id of game.order) {
+      game = castVote(game, id, { targetId: headOf(game) }, START + LATER).game;
+    }
+    game = closeVote(game, START + LATER).game;
+    assert.equal(game.phase, PHASES.OVER);
+    assert.equal(skipPhase(game, START + LATER).error, GAME_ERRORS.WRONG_PHASE);
   });
 });

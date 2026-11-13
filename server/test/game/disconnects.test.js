@@ -38,6 +38,7 @@ function newGame() {
   return createGame({
     id: "g",
     playerIds: PLAYER_IDS,
+    roleSetup: {},
     random: createSeededRandom(1),
     now: START,
     names: NAMES,
@@ -168,5 +169,27 @@ describe("vote lock-in with someone offline", () => {
     const closed = advance(game, game.vote.lockDeadline);
     assert.equal(closed.lastResult.kind, VOTE_RESULTS.NO_MAJORITY);
     assert.deepEqual(closed.vote.ballots[offlineId], ABSTAIN);
+  });
+
+  describe("a hypnotized player", () => {
+    const [victimId, hypnotistId, ...rest] = atVote.order;
+    const hypnotized = structuredClone(atVote);
+    hypnotized.players[victimId].hypnotizedBy = hypnotistId;
+
+    it("waits for a connected Hypnotist, then copies their ballot", () => {
+      const waiting = abstainAll(hypnotized, rest);
+      assert.equal(waiting.vote.lockDeadline, null);
+      const game = vote(waiting, hypnotistId, { targetId: rest[0] });
+      assert.deepEqual(game.vote.ballots[victimId], { targetId: rest[0] });
+      assert.equal(game.vote.lockDeadline, START + LOCK_MS);
+    });
+
+    it("doesn't hold up the lock-in when the Hypnotist is offline", () => {
+      const game = abstainAll(
+        setOffline(hypnotized, [hypnotistId], START),
+        rest,
+      );
+      assert.equal(game.vote.lockDeadline, START + LOCK_MS);
+    });
   });
 });

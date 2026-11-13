@@ -1,14 +1,19 @@
 /**
  * @file Unit tests for getPlayerView: a player never sees another
  * player's role, team, night action, or ballot, except where the rulebook
- * allows it (the Head sees the aliens).
+ * allows it (the Head sees the aliens; twins see each other).
  *
  * @version 1.0
  */
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { NIGHT_ACTIONS, PHASES, TEAMS } from "../../../shared/game.js";
+import {
+  DEPARTURE_KINDS,
+  NIGHT_ACTIONS,
+  PHASES,
+  TEAMS,
+} from "../../../shared/game.js";
 import {
   advance,
   castVote,
@@ -17,13 +22,14 @@ import {
   submitNightAction,
 } from "../../src/game/engine.js";
 import { createSeededRandom } from "../../src/game/random.js";
+import { removePlayer } from "../../src/game/removal.js";
 import { ROLES } from "../../src/game/roles.js";
+import { getPreset } from "../../src/game/setup.js";
 import { getPlayerView } from "../../src/game/view.js";
 
 const START = 5_000_000;
 const SECOND = 1000;
-const PLAYER_COUNT = 8;
-const CONVERTS = 2;
+const BIG_LOBBY = 16;
 const SEEDS = [1, 9, 77];
 const PUBLIC_PLAYER_KEYS = [
   "cleared",
@@ -34,12 +40,13 @@ const PUBLIC_PLAYER_KEYS = [
   "name",
 ].sort();
 
-/** An 8-player game at Night 1: the Head and seven Civilians. */
-function newGame(seed) {
-  const playerIds = Array.from({ length: PLAYER_COUNT }, (_, i) => `p${i + 1}`);
+/** A 16-player game using the full preset, so every human role is dealt. */
+function bigGame(seed) {
+  const playerIds = Array.from({ length: BIG_LOBBY }, (_, i) => `p${i + 1}`);
   const game = createGame({
     id: "g",
     playerIds,
+    roleSetup: getPreset(BIG_LOBBY),
     random: createSeededRandom(seed),
     now: START,
   });
@@ -55,31 +62,11 @@ function newGame(seed) {
 }
 
 /**
- * Turns the first `count` Civilians into Regular Aliens (night.js does
- * this for real; test setup only).
- *
- * @returns {string[]} The converted players.
- */
-function convert(game, count) {
-  const ids = game.order
-    .filter((id) => !game.players[id].isHead)
-    .slice(0, count);
-  for (const id of ids) {
-    game.players[id] = {
-      ...game.players[id],
-      team: TEAMS.ALIENS,
-      role: ROLES.REGULAR_ALIEN,
-    };
-  }
-  return ids;
-}
-
-/**
  * Lists every place in a view that carries a "role" or "team" field.
  *
  * @param {unknown} value View or part of it.
  * @param {string} path Path so far.
- * @returns {string[]} Paths like "me" or "me.role".
+ * @returns {string[]} Paths like "me", "roleList.2", "headIntel.0".
  */
 function secretPaths(value, path = "") {
   if (value === null || typeof value !== "object") {
@@ -110,8 +97,7 @@ function runTo(game, phase) {
 describe("getPlayerView", () => {
   it("shows only your own role and team", () => {
     for (const seed of SEEDS) {
-      const { game, room } = newGame(seed);
-      convert(game, CONVERTS);
+      const { game, room } = bigGame(seed);
       for (const id of game.order) {
         const view = getPlayerView(game, room, id, START);
         const self = game.players[id];
@@ -121,10 +107,11 @@ describe("getPlayerView", () => {
         assert.equal(view.me.isHead, self.isHead);
 
         for (const path of secretPaths(view)) {
-          assert.ok(
-            isUnder(path, "me"),
-            `seed ${seed}, ${id} sees a secret at ${path}`,
-          );
+          const allowed =
+            isUnder(path, "me") ||
+            isUnder(path, "roleList") ||
+            (self.isHead && isUnder(path, "headIntel"));
+          assert.ok(allowed, `seed ${seed}, ${id} sees a secret at ${path}`);
         }
         for (const player of view.players) {
           assert.deepEqual(Object.keys(player).sort(), PUBLIC_PLAYER_KEYS);
@@ -134,33 +121,53 @@ describe("getPlayerView", () => {
   });
 
   it("gives the alien list to the Head only", () => {
-    const { game, room } = newGame(1);
+    const { game, room } = bigGame(1);
     const headId = game.order.find((id) => game.players[id].isHead);
-    const converts = convert(game, CONVERTS);
+    const convertId = game.order.find((id) => id !== headId);
+    // Pretend a player was converted (Milestone 2 does this for real).
+    game.players[convertId] = {
+      ...game.players[convertId],
+      team: TEAMS.ALIENS,
+      role: ROLES.REGULAR_ALIEN,
+    };
 
     const headView = getPlayerView(game, room, headId, START);
     assert.deepEqual(
-      headView.headIntel,
-      converts.map((id) => ({ id, name: `Name ${id}` })),
+      headView.headIntel.map((alien) => alien.id),
+      [convertId],
     );
+    assert.equal(headView.headIntel[0].role.id, ROLES.REGULAR_ALIEN);
 
     for (const id of game.order.filter((entry) => entry !== headId)) {
       const view = getPlayerView(game, room, id, START);
       assert.equal(view.headIntel, null, id);
     }
-    // Converts don't learn who the Head is ("What converts know").
-    for (const id of converts) {
-      const convertView = getPlayerView(game, room, id, START);
-      assert.equal(
-        JSON.stringify(convertView).includes('"isHead":true'),
-        false,
-        id,
-      );
+    // The convert does not learn who the Head is ("What converts know").
+    const convertView = getPlayerView(game, room, convertId, START);
+    assert.equal(JSON.stringify(convertView).includes('"isHead":true'), false);
+  });
+
+  it("lets twins see each other and no one else", () => {
+    const { game, room } = bigGame(9);
+    const twins = game.order.filter(
+      (id) => game.players[id].role === ROLES.TWINS,
+    );
+    assert.equal(twins.length, 2);
+    assert.equal(
+      getPlayerView(game, room, twins[0], START).me.twin.id,
+      twins[1],
+    );
+    assert.equal(
+      getPlayerView(game, room, twins[1], START).me.twin.id,
+      twins[0],
+    );
+    for (const id of game.order.filter((entry) => !twins.includes(entry))) {
+      assert.equal(getPlayerView(game, room, id, START).me.twin, null);
     }
   });
 
   it("never shows other players' night actions", () => {
-    let { game, room } = newGame(1);
+    let { game, room } = bigGame(1);
     const [actor, watcher] = game.order.filter(
       (id) => game.players[id].role === ROLES.CIVILIAN,
     );
@@ -175,7 +182,7 @@ describe("getPlayerView", () => {
   });
 
   it("shows only your own ballot and a count during the vote", () => {
-    let { game, room } = newGame(1);
+    let { game, room } = bigGame(1);
     game = runTo(game, PHASES.VOTE);
     game = castVote(game, "p2", { targetId: "p5" }, START).game;
     game = castVote(game, "p3", { abstain: true }, START).game;
@@ -183,7 +190,7 @@ describe("getPlayerView", () => {
     const view = getPlayerView(game, room, "p4", START);
     assert.equal(view.vote.myBallot, null);
     assert.equal(view.vote.ballotsIn, 2);
-    assert.equal(view.vote.total, PLAYER_COUNT);
+    assert.equal(view.vote.total, BIG_LOBBY);
     assert.equal(JSON.stringify(view).includes('"ballots"'), false);
     assert.deepEqual(getPlayerView(game, room, "p2", START).vote.myBallot, {
       targetId: "p5",
@@ -191,14 +198,14 @@ describe("getPlayerView", () => {
   });
 
   it("lets only the host close the vote", () => {
-    let { game, room } = newGame(1);
+    let { game, room } = bigGame(1);
     game = runTo(game, PHASES.VOTE);
     assert.equal(getPlayerView(game, room, "p1", START).vote.canClose, true);
     assert.equal(getPlayerView(game, room, "p2", START).vote.canClose, false);
   });
 
   it("reports time left in the phase", () => {
-    const { game, room } = newGame(1);
+    const { game, room } = bigGame(1);
     const view = getPlayerView(game, room, "p1", game.deadline - SECOND);
     assert.equal(view.remainingMs, SECOND);
     assert.equal(
@@ -208,7 +215,49 @@ describe("getPlayerView", () => {
   });
 
   it("returns null for someone outside the game", () => {
-    const { game, room } = newGame(1);
+    const { game, room } = bigGame(1);
     assert.equal(getPlayerView(game, room, "stranger", START), null);
   });
+
+  it(
+    "shows no other roles after a kick; every remaining role only when " +
+      "the Head left",
+    () => {
+      for (const seed of SEEDS) {
+        const { game, room } = bigGame(seed);
+        const headId = game.order.find((id) => game.players[id].isHead);
+        const kickedId = game.order.find((id) => id !== headId);
+        const kicked = removePlayer(
+          game,
+          kickedId,
+          DEPARTURE_KINDS.KICKED,
+          START,
+        ).game;
+        const over = removePlayer(
+          kicked,
+          headId,
+          DEPARTURE_KINDS.LEFT,
+          START,
+        ).game;
+        assert.equal(getPlayerView(kicked, room, kickedId, START), null);
+
+        for (const state of [kicked, runTo(kicked, PHASES.VOTE), over]) {
+          for (const id of state.order) {
+            const view = getPlayerView(state, room, id, START);
+            for (const path of secretPaths(view)) {
+              const allowed =
+                isUnder(path, "me") ||
+                isUnder(path, "roleList") ||
+                (game.players[id].isHead && isUnder(path, "headIntel")) ||
+                (state === over && isUnder(path, "over.players"));
+              assert.ok(
+                allowed,
+                `seed ${seed}, ${id} sees a secret at ${path} (${state.phase})`,
+              );
+            }
+          }
+        }
+      }
+    },
+  );
 });
