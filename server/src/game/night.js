@@ -1,17 +1,76 @@
 /**
  * @file Night rules: what each player may do tonight, checking a submitted
- * action, and resolving the night at its end. Rulebook sections "Night
- * resolution order" (the Head abducts), "Head Alien", and "Conversion,
- * curing, and role changes". Pure: the caller passes a copy.
+ * action, and resolving the night at its end in the rulebook's order.
+ * Rulebook sections "Night resolution order", "Head Alien", "Alien roles",
+ * "Human roles", and "Conversion, curing, and role changes".
+ *
+ * Steps apply in order, so a later step sees what earlier steps did (Rule
+ * Question 1). An action chosen during the night still goes through even
+ * if its player was converted earlier that night (Kevin, 2026-10-12).
+ * Pure: the caller passes a copy and a random source.
  *
  * @version 1.0
  */
 
-import { GAME_ERRORS, NIGHT_ACTIONS, TEAMS } from "../../../shared/game.js";
-import { abductedNotice } from "./messages.js";
+import {
+  GAME_ERRORS,
+  NIGHT_ACTIONS,
+  OUTCOME_REASONS,
+  TEAMS,
+} from "../../../shared/game.js";
+import {
+  CONSPIRACY_PICKS,
+  CURED_SAFE_ROUNDS,
+  DOCTOR_MAX_REPEAT,
+  HATTER_MAX_REPEAT,
+  HIVE_MIND_CHAR_LIMIT,
+  INCUBATION_NIGHTS,
+  JAMMER_MAX_REPEAT,
+  RADIO_STATIC_PERCENT,
+} from "./constants.js";
+import {
+  abductedNotice,
+  abductionBlockedNotice,
+  checkResultNotice,
+  curedNotice,
+  eggDidntTakeNotice,
+  eggHatchedNotice,
+  eggPlantedNotice,
+  eggRemovedNotice,
+  hatProtectedNotice,
+  hiveMessageNotice,
+  hypnosisDidntTakeNotice,
+  hypnotizedNotice,
+  jammedNotice,
+  radioNotice,
+  radioSilentNotice,
+  twinConvertedNotice,
+} from "./messages.js";
+import { shuffle } from "./random.js";
 import { ROLES, getRole } from "./roles.js";
 
 const FIRST_NIGHT = 1;
+const ONE_TARGET = 1;
+const NO_TARGETS = 0;
+const PERCENT = 100;
+/** A jammed Radio Operator gets only static ("Radio Operator"). */
+const ALL_STATIC_PERCENT = 100;
+const STATIC_MARK = "_";
+const LETTER = /\p{L}/u;
+/** Night actions kept per player: enough for the longest repeat rule. */
+const HISTORY_LENGTH = Math.max(
+  HATTER_MAX_REPEAT,
+  JAMMER_MAX_REPEAT,
+  DOCTOR_MAX_REPEAT,
+);
+/** Human night actions a jam makes fail ("Jammer"; the trap can't be). */
+const JAMMABLE = new Set([
+  NIGHT_ACTIONS.HAT,
+  NIGHT_ACTIONS.CHECK,
+  NIGHT_ACTIONS.HEAL,
+]);
+const WHITESPACE_RUN = /\s+/g;
+const CONTROL_CHARACTERS = /\p{Cc}/gu;
 
 /**
  * Abduction nights start with Night 1 and repeat every abductionInterval
@@ -39,38 +98,162 @@ export function abductionTargetIds(game, headId) {
 }
 
 /**
- * What a player can do tonight. On abduction nights the Head picks up to
- * abductionsPerNight humans. Everyone else, and the Head on other nights,
- * gets the fake button: it looks like a real action and does nothing
- * ("Round structure"; Rule Question 7).
+ * Roles the Head may give a new alien: Regular Alien, or an enabled alien
+ * role nobody holds and that wasn't cured away ("Conversion"; "Healing":
+ * a cured alien's role is gone for the rest of the game).
  *
- * @param {object} game Game at Night.
- * @param {string} playerId Player id.
- * @returns {{ kind: string, targetIds: string[], maxTargets: number }}
- *   The prompt.
+ * @param {object} game Game.
+ * @returns {string[]} Role ids, Regular Alien first.
  */
-export function getNightPrompt(game, playerId) {
-  const { abductionsPerNight } = game.settings;
-  if (game.players[playerId].isHead && isAbductionNight(game)) {
-    return {
-      kind: NIGHT_ACTIONS.ABDUCT,
-      targetIds: abductionTargetIds(game, playerId),
-      maxTargets: abductionsPerNight,
-    };
-  }
-  return {
-    kind: NIGHT_ACTIONS.FAKE,
-    targetIds: game.order.filter((id) => id !== playerId),
-    maxTargets: abductionsPerNight,
-  };
+export function availableAlienRoles(game) {
+  const held = new Set(game.order.map((id) => game.players[id].role));
+  const gone = new Set(game.alienRolesGone);
+  const enabled = game.roleList
+    .map(({ roleId }) => roleId)
+    .filter(
+      (roleId) =>
+        roleId !== ROLES.HEAD_ALIEN && getRole(roleId).team === TEAMS.ALIENS,
+    );
+  return [
+    ROLES.REGULAR_ALIEN,
+    ...enabled.filter((roleId) => !held.has(roleId) && !gone.has(roleId)),
+  ];
 }
 
 /**
- * Checks a submitted night action against the player's prompt.
+ * Targets a player may not pick tonight because they picked them with this
+ * action on each of the last `maxRepeat` nights.
+ *
+ * @param {object} player Game player.
+ * @param {string} kind NIGHT_ACTIONS value.
+ * @param {number} round Tonight's round.
+ * @param {number} maxRepeat Nights in a row allowed.
+ * @returns {Set<string>} Blocked targets.
+ */
+function repeatBlocked(player, kind, round, maxRepeat) {
+  const picksOn = (night) =>
+    new Set(
+      player.history.find(
+        (entry) => entry.round === night && entry.kind === kind,
+      )?.targetIds ?? [],
+    );
+  let blocked = picksOn(round - 1);
+  for (let back = 2; back <= maxRepeat; back += 1) {
+    const earlier = picksOn(round - back);
+    blocked = new Set([...blocked].filter((id) => earlier.has(id)));
+  }
+  return blocked;
+}
+
+/**
+ * What a player can do tonight. Players with nothing to do (no ability, a
+ * spent ability, a role handed out tonight, the Head on a night without
+ * abductions, the Radio Operator) get the fake button: it looks like a
+ * real action and does nothing ("Round structure"; Rule Question 7).
+ *
+ * @param {object} game Game at Night.
+ * @param {string} playerId Player id.
+ * @returns {{ kind: string, targetIds: string[], maxTargets: number,
+ *   exactTargets?: number, roleOptions?: string[], charLimit?: number }}
+ *   The prompt.
+ */
+export function getNightPrompt(game, playerId) {
+  const player = game.players[playerId];
+  const everyone = game.order;
+  const others = everyone.filter((id) => id !== playerId);
+  const fake = {
+    kind: NIGHT_ACTIONS.FAKE,
+    targetIds: others,
+    maxTargets: game.settings.abductionsPerNight,
+  };
+  // "A role can't act on the night it's handed out."
+  if (player.roleSinceRound > game.round) {
+    return fake;
+  }
+  if (player.isHead) {
+    return isAbductionNight(game)
+      ? {
+          kind: NIGHT_ACTIONS.ABDUCT,
+          targetIds: abductionTargetIds(game, playerId),
+          maxTargets: game.settings.abductionsPerNight,
+          roleOptions: availableAlienRoles(game),
+        }
+      : fake;
+  }
+  const pickOne = (kind, pool, maxRepeat = 0) => {
+    const blocked = maxRepeat
+      ? repeatBlocked(player, kind, game.round, maxRepeat)
+      : new Set();
+    return {
+      kind,
+      targetIds: pool.filter((id) => !blocked.has(id)),
+      maxTargets: ONE_TARGET,
+    };
+  };
+  switch (player.role) {
+    case ROLES.JAMMER:
+      return pickOne(NIGHT_ACTIONS.JAM, others, JAMMER_MAX_REPEAT);
+    case ROLES.HYPNOTIST:
+      return player.spent.hypnosis
+        ? fake
+        : pickOne(NIGHT_ACTIONS.HYPNOTIZE, others);
+    case ROLES.INCUBATOR:
+      return player.spent.egg
+        ? fake
+        : pickOne(
+            NIGHT_ACTIONS.PLANT_EGG,
+            others.filter((id) => id !== player.blockedEggTarget),
+          );
+    case ROLES.HIVE_MIND:
+      return {
+        kind: NIGHT_ACTIONS.MESSAGE,
+        targetIds: [],
+        maxTargets: NO_TARGETS,
+        charLimit: HIVE_MIND_CHAR_LIMIT,
+      };
+    case ROLES.TINFOIL_HATTER:
+      // "including themselves"
+      return pickOne(NIGHT_ACTIONS.HAT, everyone, HATTER_MAX_REPEAT);
+    case ROLES.HUNTER:
+      return player.spent.trap
+        ? fake
+        : {
+            kind: NIGHT_ACTIONS.SET_TRAP,
+            targetIds: [],
+            maxTargets: NO_TARGETS,
+          };
+    case ROLES.CONSPIRACY_THEORIST:
+      return {
+        kind: NIGHT_ACTIONS.CHECK,
+        targetIds: others,
+        maxTargets: CONSPIRACY_PICKS,
+        exactTargets: CONSPIRACY_PICKS,
+      };
+    case ROLES.DOCTOR:
+      // "including themselves"
+      return pickOne(NIGHT_ACTIONS.HEAL, everyone, DOCTOR_MAX_REPEAT);
+    default:
+      return fake;
+  }
+}
+
+/**
+ * @param {unknown} value Typed message.
+ * @returns {string} One line, no control characters, trimmed.
+ */
+function cleanMessage(value) {
+  return typeof value === "string"
+    ? value.replace(WHITESPACE_RUN, " ").replace(CONTROL_CHARACTERS, "").trim()
+    : "";
+}
+
+/**
+ * Checks a submitted night action against the player's prompt. A
+ * Conspiracy Theorist may save 0 to 3 picks; only 3 make a check.
  *
  * @param {object} game Game at Night.
  * @param {string} playerId Acting player.
- * @param {object} action { kind, targetIds }.
+ * @param {object} action { kind, targetIds, roleIds?, text?, set? }.
  * @returns {{ action: object } | { error: string }} The cleaned action, or
  *   an error code.
  */
@@ -79,6 +262,19 @@ export function validateNightAction(game, playerId, action) {
   if (action?.kind !== prompt.kind) {
     return { error: GAME_ERRORS.INVALID_ACTION };
   }
+  if (prompt.kind === NIGHT_ACTIONS.MESSAGE) {
+    const text = cleanMessage(action.text);
+    if (text.length > prompt.charLimit) {
+      return { error: GAME_ERRORS.MESSAGE_TOO_LONG };
+    }
+    return { action: { kind: prompt.kind, targetIds: [], text } };
+  }
+  if (prompt.kind === NIGHT_ACTIONS.SET_TRAP) {
+    return {
+      action: { kind: prompt.kind, targetIds: [], set: action.set === true },
+    };
+  }
+
   const { targetIds } = action;
   const validTargets =
     Array.isArray(targetIds) &&
@@ -88,31 +284,318 @@ export function validateNightAction(game, playerId, action) {
   if (!validTargets) {
     return { error: GAME_ERRORS.INVALID_TARGET };
   }
-  return { action: { kind: prompt.kind, targetIds: [...targetIds] } };
+  if (prompt.kind !== NIGHT_ACTIONS.ABDUCT) {
+    return { action: { kind: prompt.kind, targetIds: [...targetIds] } };
+  }
+
+  const roleIds = action.roleIds ?? targetIds.map(() => ROLES.REGULAR_ALIEN);
+  const special = Array.isArray(roleIds)
+    ? roleIds.filter((id) => id !== ROLES.REGULAR_ALIEN)
+    : [];
+  const validRoles =
+    Array.isArray(roleIds) &&
+    roleIds.length === targetIds.length &&
+    roleIds.every((id) => prompt.roleOptions.includes(id)) &&
+    new Set(special).size === special.length;
+  if (!validRoles) {
+    return { error: GAME_ERRORS.INVALID_ROLE_CHOICE };
+  }
+  return {
+    action: {
+      kind: prompt.kind,
+      targetIds: [...targetIds],
+      roleIds: [...roleIds],
+    },
+  };
 }
 
 /**
- * Resolves the night that just ended and writes each player's private
- * dawn notices. Each human the Head abducted becomes a Regular Alien and
- * is told how it happened ("Conversion"). Changes the game in place; the
- * caller passes a copy.
+ * Blacks out a share of a message's letters with "_", at random positions
+ * for each Radio Operator ("Radio Operator").
+ *
+ * @param {string} text Message.
+ * @param {number} percent Share of letters to black out.
+ * @param {import('./random.js').RandomSource} random Random source.
+ * @returns {string} The garbled message.
+ */
+export function garble(text, percent, random) {
+  const chars = [...text];
+  const letters = chars
+    .map((char, index) => (LETTER.test(char) ? index : -1))
+    .filter((index) => index >= 0);
+  const count = Math.round((letters.length * percent) / PERCENT);
+  for (const index of shuffle(letters, random).slice(0, count)) {
+    chars[index] = STATIC_MARK;
+  }
+  return chars.join("");
+}
+
+/**
+ * @param {object} player Game player.
+ * @param {number} round Tonight's round.
+ * @returns {boolean} True during a cured player's safe round(s).
+ */
+function inSafeRound(player, round) {
+  return (
+    player.curedRound !== null &&
+    round > player.curedRound &&
+    round <= player.curedRound + CURED_SAFE_ROUNDS
+  );
+}
+
+/**
+ * Resolves the night that just ended, in "Night resolution order", and
+ * writes each player's private dawn notices. Changes the game in place;
+ * the caller passes a copy. The Roles sheet shows this order from
+ * NIGHT_ORDER in shared/roles.js; change both together.
  *
  * @param {object} game Game at the end of its Night.
+ * @param {import('./random.js').RandomSource} random For radio static.
+ * @returns {{ winner: string, reason: string }|null} An outcome when the
+ *   Hunter's trap fires (the game ends on the spot), otherwise null.
  */
-export function resolveNight(game) {
+export function resolveNight(game, random) {
   /** @type {Record<string, object[]>} */
   const notices = {};
-  const abduction = Object.values(game.night.actions).find(
-    (action) => action.kind === NIGHT_ACTIONS.ABDUCT,
-  );
-  for (const targetId of abduction?.targetIds ?? []) {
-    const target = game.players[targetId];
+  const notify = (playerId, notice) => {
+    (notices[playerId] ??= []).push(notice);
+  };
+  const { players, round } = game;
+  const actions = Object.entries(game.night.actions);
+  const byKind = (kind) => actions.filter(([, action]) => action.kind === kind);
+
+  /**
+   * Converts a player; a converted twin's partner is told ("Twins"), if
+   * the partner is still in the game.
+   */
+  const convert = (playerId, roleId) => {
+    const player = players[playerId];
+    const twinId = player.role === ROLES.TWINS ? player.twinId : null;
+    player.team = TEAMS.ALIENS;
+    player.role = roleId;
+    player.roleSinceRound = round + 1;
+    if (
+      twinId &&
+      game.order.includes(twinId) &&
+      players[twinId].role === ROLES.TWINS
+    ) {
+      notify(twinId, twinConvertedNotice());
+    }
+  };
+
+  /** Removes eggs a cured Incubator planted ("Incubator"). */
+  const removeEggsFrom = (incubatorId) => {
+    for (const id of game.order) {
+      if (players[id].egg?.incubatorId === incubatorId) {
+        players[id].egg = null;
+        notify(id, eggRemovedNotice());
+      }
+    }
+  };
+
+  /** A heal: cures an alien or removes an egg; nothing on the Head. */
+  const heal = (playerId) => {
+    const player = players[playerId];
+    if (player.isHead) {
+      return;
+    }
+    if (player.team === TEAMS.ALIENS) {
+      const alienRole = player.role;
+      player.team = TEAMS.HUMANS;
+      player.role = player.humanRole ?? ROLES.CIVILIAN;
+      player.roleSinceRound = round + 1;
+      player.curedRound = round;
+      if (alienRole !== ROLES.REGULAR_ALIEN) {
+        game.alienRolesGone.push(alienRole);
+      }
+      notify(playerId, curedNotice(getRole(player.role).name));
+      if (alienRole === ROLES.INCUBATOR) {
+        removeEggsFrom(playerId);
+      }
+    } else if (player.egg) {
+      player.egg = null;
+      notify(playerId, eggRemovedNotice());
+    }
+  };
+
+  // Step 1: the Jammer jams a player. Everyone targeted gets the same
+  // notice; a jammed human's night action fails.
+  const jammed = new Set();
+  for (const [, action] of byKind(NIGHT_ACTIONS.JAM)) {
+    for (const targetId of action.targetIds) {
+      jammed.add(targetId);
+      notify(targetId, jammedNotice());
+    }
+  }
+  const works = (playerId, action) =>
+    !(JAMMABLE.has(action.kind) && jammed.has(playerId));
+
+  // Step 2: the Tinfoil Hatter puts a hat on a player.
+  const hatted = new Set();
+  for (const [playerId, action] of byKind(NIGHT_ACTIONS.HAT)) {
+    if (works(playerId, action)) {
+      action.targetIds.forEach((id) => hatted.add(id));
+    }
+  }
+
+  // Step 3: the Hunter sets the trap, if he chose to. Setting it uses it
+  // up; it can't be jammed.
+  const traps = new Set();
+  for (const [playerId, action] of byKind(NIGHT_ACTIONS.SET_TRAP)) {
+    if (action.set) {
+      players[playerId].spent.trap = true;
+      traps.add(playerId);
+    }
+  }
+
+  // Step 4: the Head abducts. A target who is the Hunter with a set trap
+  // wins it for humans on the spot, hat or not. Otherwise a hat or a
+  // cured player's safe round blocks it; the Head is told it was blocked.
+  const headId = game.order.find((id) => players[id].isHead);
+  const abduction = byKind(NIGHT_ACTIONS.ABDUCT)[0]?.[1] ?? null;
+  if (abduction?.targetIds.some((id) => traps.has(id))) {
+    game.dawn = { notices: {} };
+    return { winner: TEAMS.HUMANS, reason: OUTCOME_REASONS.TRAP };
+  }
+  abduction?.targetIds.forEach((targetId, index) => {
+    const target = players[targetId];
     if (target.team !== TEAMS.HUMANS) {
+      return;
+    }
+    if (hatted.has(targetId)) {
+      notify(headId, abductionBlockedNotice(targetId));
+      notify(targetId, hatProtectedNotice());
+      return;
+    }
+    if (inSafeRound(target, round)) {
+      notify(headId, abductionBlockedNotice(targetId));
+      return;
+    }
+    const chosen = abduction.roleIds[index];
+    const roleId = availableAlienRoles(game).includes(chosen)
+      ? chosen
+      : ROLES.REGULAR_ALIEN;
+    target.egg = null;
+    convert(targetId, roleId);
+    notify(targetId, abductedNotice(getRole(roleId).name));
+  });
+
+  // Step 5: the Incubator plants an egg. On an alien, under a hat, or on
+  // a player in a safe round it doesn't take: told only that, not spent,
+  // and the next try must pick someone else (Rule Question 12).
+  for (const [incubatorId, action] of byKind(NIGHT_ACTIONS.PLANT_EGG)) {
+    const [targetId] = action.targetIds;
+    if (!targetId) {
       continue;
     }
-    target.team = TEAMS.ALIENS;
-    target.role = ROLES.REGULAR_ALIEN;
-    notices[targetId] = [abductedNotice(getRole(ROLES.REGULAR_ALIEN).name)];
+    const incubator = players[incubatorId];
+    const target = players[targetId];
+    if (
+      target.team !== TEAMS.HUMANS ||
+      hatted.has(targetId) ||
+      inSafeRound(target, round)
+    ) {
+      incubator.blockedEggTarget = targetId;
+      notify(incubatorId, eggDidntTakeNotice());
+      continue;
+    }
+    const hatchRound = round + INCUBATION_NIGHTS;
+    target.egg = { plantedRound: round, hatchRound, incubatorId };
+    incubator.spent.egg = true;
+    incubator.blockedEggTarget = null;
+    notify(targetId, eggPlantedNotice(INCUBATION_NIGHTS, hatchRound));
   }
+
+  // Step 6: the Hypnotist hypnotizes a player. A hat blocks it; the use
+  // isn't spent and the Hypnotist is told only that it didn't take.
+  for (const [hypnotistId, action] of byKind(NIGHT_ACTIONS.HYPNOTIZE)) {
+    const [victimId] = action.targetIds;
+    if (!victimId) {
+      continue;
+    }
+    if (hatted.has(victimId)) {
+      notify(hypnotistId, hypnosisDidntTakeNotice());
+      continue;
+    }
+    players[victimId].hypnotizedBy = hypnotistId;
+    players[hypnotistId].spent.hypnosis = true;
+    notify(victimId, hypnotizedNotice());
+  }
+
+  // Step 7: each Conspiracy Theorist checks three players and learns how
+  // many are aliens. Egg carriers still count as human.
+  for (const [checkerId, action] of byKind(NIGHT_ACTIONS.CHECK)) {
+    if (
+      !works(checkerId, action) ||
+      action.targetIds.length !== CONSPIRACY_PICKS
+    ) {
+      continue;
+    }
+    const count = action.targetIds.filter(
+      (id) => players[id].team === TEAMS.ALIENS,
+    ).length;
+    notify(checkerId, checkResultNotice(action.targetIds, count));
+  }
+
+  // Step 8: the Doctor heals a player. Nothing is announced and the
+  // Doctor isn't told the result.
+  for (const [doctorId, action] of byKind(NIGHT_ACTIONS.HEAL)) {
+    const [targetId] = action.targetIds;
+    if (targetId && works(doctorId, action)) {
+      heal(targetId);
+    }
+  }
+
+  // Step 9: eggs due tonight hatch; the carrier becomes a Regular Alien.
+  for (const playerId of game.order) {
+    const player = players[playerId];
+    if (player.egg?.hatchRound !== round) {
+      continue;
+    }
+    player.egg = null;
+    if (player.team === TEAMS.HUMANS) {
+      convert(playerId, ROLES.REGULAR_ALIEN);
+      notify(playerId, eggHatchedNotice(getRole(ROLES.REGULAR_ALIEN).name));
+    }
+  }
+
+  // Step 10: dawn. The Hive Mind's message reaches every alien, including
+  // tonight's converts, and every Radio Operator through static. It still
+  // goes out if the Hive Mind was cured tonight.
+  const messages = byKind(NIGHT_ACTIONS.MESSAGE)
+    .map(([, action]) => action.text)
+    .filter((text) => text !== "");
+  for (const text of messages) {
+    for (const playerId of game.order) {
+      if (players[playerId].team === TEAMS.ALIENS) {
+        notify(playerId, hiveMessageNotice(text));
+      }
+    }
+  }
+  for (const playerId of game.order) {
+    if (players[playerId].role !== ROLES.RADIO_OPERATOR) {
+      continue;
+    }
+    if (messages.length === 0) {
+      notify(playerId, radioSilentNotice());
+      continue;
+    }
+    const percent = jammed.has(playerId)
+      ? ALL_STATIC_PERCENT
+      : RADIO_STATIC_PERCENT;
+    for (const text of messages) {
+      notify(playerId, radioNotice(garble(text, percent, random)));
+    }
+  }
+
+  // Remember tonight's picks for the repeat limits.
+  for (const [playerId, action] of actions) {
+    players[playerId].history = [
+      ...players[playerId].history,
+      { round, kind: action.kind, targetIds: action.targetIds },
+    ].slice(-HISTORY_LENGTH);
+  }
+
   game.dawn = { notices };
+  return null;
 }

@@ -13,9 +13,15 @@
 
 import { GAME_ERRORS, PHASES, VOTE_RESULTS } from "../../../shared/game.js";
 import { VOTE_LOCK_SECONDS } from "./constants.js";
+import { cryptoRandom } from "./random.js";
 import { getNightPrompt, resolveNight, validateNightAction } from "./night.js";
 import { DEFAULT_PHASE_SECONDS, isTimedPhase, nextPhase } from "./phases.js";
-import { dealRoles, deriveSettings } from "./setup.js";
+import {
+  compactRoleSetup,
+  dealRoles,
+  deriveSettings,
+  publicRoleList,
+} from "./setup.js";
 import { tallyVote } from "./vote.js";
 import { checkWinAfterVote } from "./win.js";
 
@@ -29,7 +35,22 @@ const MAX_STEPS_PER_ADVANCE = 10;
  * @property {string} team TEAMS value.
  * @property {boolean} isHead Whether this is the Head Alien.
  * @property {string} role Current role id.
+ * @property {string|null} humanRole Human role to restore on a cure.
+ * @property {string|null} twinId The other twin, if a twin.
+ * @property {number} roleSinceRound First round the role may act.
  * @property {boolean} cleared A vote missed on this player ("Voting").
+ * @property {{ hypnosis: boolean, egg: boolean, trap: boolean }} spent
+ *   Once-per-game
+ *   abilities already used; they stay used after a cure.
+ * @property {number|null} curedRound When this player was last cured.
+ * @property {{ plantedRound: number, hatchRound: number }|null} egg An
+ *   egg this player carries ("Incubator").
+ * @property {string|null} hypnotizedBy Hypnotist whose ballot this
+ *   player's next ballot copies ("Hypnotist").
+ * @property {string|null} blockedEggTarget The Incubator's last target
+ *   that didn't take; not allowed on the next try.
+ * @property {{ round: number, kind: string, targetIds: string[] }[]}
+ *   history Recent night actions, for repeat limits.
  */
 
 /**
@@ -48,17 +69,23 @@ const MAX_STEPS_PER_ADVANCE = 10;
  * @typedef {object} Game
  * @property {string} id Game id.
  * @property {string} phase PHASES value.
+ * @property {number} phaseSeq Counts every phase entered, so a view can
+ *   tell how many phases ago something happened.
  * @property {number} round Round number; Night N belongs to round N.
  * @property {number|null} deadline When a timed phase ends (epoch ms).
- * @property {object} settings Numbers fixed at the start.
- * @property {string[]} order Ids of the players in the game, in lobby
- *   order.
+ * @property {object} settings Numbers fixed at the start; the vote
+ *   threshold and alien majority change when a player is removed.
+ * @property {{ roleId: string, copies: number }[]} roleList Public list.
+ * @property {string[]} order Ids of the players still in the game, in
+ *   lobby order. A removed player leaves `order` but keeps an entry in
+ *   `players`, so older references to them still work.
  * @property {Record<string, GamePlayer>} players Players by id.
  * @property {Record<string, string>} names Display names at the start, so
- *   a player's name still shows after they leave the room (allowed once
- *   the game is over).
+ *   a removed player's name still shows.
  * @property {string[]} offlineIds Players in the game who are
  *   disconnected right now (set by the runner).
+ * @property {{ playerId: string, kind: string, round: number,
+ *   phaseSeq: number }[]} departures Players kicked or who left.
  * @property {{ actions: Record<string, NightAction> }} night This night.
  * @property {{ notices: Record<string, object[]> }} dawn This dawn.
  * @property {{ ballots: Record<string, Ballot>,
@@ -67,12 +94,15 @@ const MAX_STEPS_PER_ADVANCE = 10;
  *   round: number }|null} lastResult The latest vote result (public).
  * @property {{ winner: string, reason: string,
  *   headId: string }|null} outcome How the game ended.
+ * @property {string[]} alienRolesGone Alien roles cured away for good.
  */
 
 /**
  * @param {object} options Options.
  * @param {string} options.id New game id.
  * @param {string[]} options.playerIds Players, in lobby order.
+ * @param {Record<string, number>} options.roleSetup A setup that passed
+ *   checkStart.
  * @param {import('./random.js').RandomSource} options.random Random source.
  * @param {number} options.now Current time (epoch ms).
  * @param {Record<string, number>} [options.phaseSeconds] Timed phase
@@ -83,22 +113,35 @@ const MAX_STEPS_PER_ADVANCE = 10;
 export function createGame({
   id,
   playerIds,
+  roleSetup,
   random,
   now,
   phaseSeconds = DEFAULT_PHASE_SECONDS,
   names = {},
 }) {
-  const dealt = dealRoles(playerIds, random);
+  const setup = compactRoleSetup(roleSetup);
+  const dealt = dealRoles(playerIds, setup, random);
   const players = Object.fromEntries(
     Object.entries(dealt).map(([playerId, player]) => [
       playerId,
-      { ...player, cleared: false },
+      {
+        ...player,
+        roleSinceRound: FIRST_ROUND,
+        cleared: false,
+        spent: { hypnosis: false, egg: false, trap: false },
+        curedRound: null,
+        egg: null,
+        hypnotizedBy: null,
+        blockedEggTarget: null,
+        history: [],
+      },
     ]),
   );
 
   const game = {
     id,
     phase: null,
+    phaseSeq: 0,
     round: FIRST_ROUND,
     deadline: null,
     settings: {
@@ -106,6 +149,7 @@ export function createGame({
       phaseSeconds: { ...phaseSeconds },
       voteLockSeconds: VOTE_LOCK_SECONDS,
     },
+    roleList: publicRoleList(setup),
     order: [...playerIds],
     players,
     names: Object.fromEntries(
@@ -114,11 +158,13 @@ export function createGame({
         .map((playerId) => [playerId, names[playerId]]),
     ),
     offlineIds: [],
+    departures: [],
     night: { actions: {} },
     dawn: { notices: {} },
     vote: null,
     lastResult: null,
     outcome: null,
+    alienRolesGone: [],
   };
   enterPhase(game, PHASES.NIGHT, now);
   return game;
@@ -131,8 +177,9 @@ export function createGame({
  * @param {string} phase PHASES value.
  * @param {number} now Current time (epoch ms).
  */
-function enterPhase(game, phase, now) {
+export function enterPhase(game, phase, now) {
   game.phase = phase;
+  game.phaseSeq += 1;
   game.deadline = isTimedPhase(phase)
     ? now + game.settings.phaseSeconds[phase] * MS_PER_SECOND
     : null;
@@ -145,21 +192,23 @@ function enterPhase(game, phase, now) {
 }
 
 /**
- * Starts the vote's lock-in once every connected player has a ballot in
- * ("Voting"; disconnected players don't hold it up, "Lobby, disconnects,
- * and joining"). Nothing starts while nobody is connected, and a running
- * lock-in is never restarted.
+ * Starts the vote's lock-in once every connected player who can vote has
+ * a ballot in ("Voting"; disconnected players don't hold it up, "Lobby,
+ * disconnects, and joining"). A hypnotized player can't vote, so only
+ * their Hypnotist's ballot is waited for. Nothing starts while nobody is
+ * connected, and a running lock-in is never restarted.
  *
  * @param {Game} game Game to change in place.
  * @param {number} now Current time (epoch ms).
  */
-function startLockIfReady(game, now) {
+export function startLockIfReady(game, now) {
   if (game.phase !== PHASES.VOTE || game.vote.lockDeadline !== null) {
     return;
   }
   const offline = new Set(game.offlineIds);
   const connected = game.order.filter((id) => !offline.has(id));
-  if (connected.length > 0 && connected.every((id) => game.vote.ballots[id])) {
+  const voters = connected.filter((id) => !game.players[id].hypnotizedBy);
+  if (connected.length > 0 && voters.every((id) => game.vote.ballots[id])) {
     game.vote.lockDeadline =
       now + game.settings.voteLockSeconds * MS_PER_SECOND;
   }
@@ -204,6 +253,10 @@ function finishVote(game, now) {
   for (const playerId of game.order) {
     game.vote.ballots[playerId] ??= { abstain: true };
   }
+  // Hypnosis lasts for this vote only ("Hypnotist").
+  for (const playerId of game.order) {
+    game.players[playerId].hypnotizedBy = null;
+  }
   const result = tallyVote(game);
   if (result.kind === VOTE_RESULTS.MISS) {
     // "That player keeps playing" and is now cleared (Glossary).
@@ -227,7 +280,8 @@ function finishVote(game, now) {
 /**
  * @param {Game} game Game.
  * @param {string} playerId Player id.
- * @returns {boolean} True when the player is in this game.
+ * @returns {boolean} True when the player is still in this game (not
+ *   kicked and hasn't left).
  */
 export function isInGame(game, playerId) {
   return game.order.includes(playerId);
@@ -242,7 +296,7 @@ export { getNightPrompt };
  *
  * @param {Game} game Game.
  * @param {string} playerId Acting player.
- * @param {NightAction} action { kind, targetIds }.
+ * @param {object} action { kind, targetIds, roleIds?, text? }.
  * @returns {{ game: Game } | { error: string }} New game or an error code.
  */
 export function submitNightAction(game, playerId, action) {
@@ -264,8 +318,10 @@ export function submitNightAction(game, playerId, action) {
 /**
  * Records or changes a ballot. Any player in the game may be named,
  * including the voter and players already cleared. When every connected
- * player has a ballot in, the lock-in starts; a change during the lock-in
- * does not restart it ("Voting").
+ * player who can vote has a ballot in, the lock-in starts; a change during
+ * the lock-in does not restart it ("Voting"). A hypnotized player can't
+ * vote: their ballot copies the Hypnotist's, including Abstain and any
+ * change ("Hypnotist").
  *
  * @param {Game} game Game.
  * @param {string} playerId Voter.
@@ -280,6 +336,9 @@ export function castVote(game, playerId, ballot, now) {
   if (!isInGame(game, playerId)) {
     return { error: GAME_ERRORS.NOT_IN_GAME };
   }
+  if (game.players[playerId].hypnotizedBy) {
+    return { error: GAME_ERRORS.HYPNOTIZED };
+  }
   let recorded;
   if (ballot?.abstain === true) {
     recorded = { abstain: true };
@@ -290,6 +349,11 @@ export function castVote(game, playerId, ballot, now) {
   }
   const next = structuredClone(game);
   next.vote.ballots[playerId] = recorded;
+  for (const victimId of next.order) {
+    if (next.players[victimId].hypnotizedBy === playerId) {
+      next.vote.ballots[victimId] = { ...recorded };
+    }
+  }
   startLockIfReady(next, now);
   return { game: next };
 }
@@ -312,22 +376,29 @@ export function closeVote(game, now) {
 }
 
 /**
- * Host skip: ends the current timed phase (Night, Dawn, or Day) now, as if
- * its timer had run out. A skipped Night still resolves. Not a rulebook
- * rule; the caller checks that the request came from the host. The Vote
- * has no timer and is closed with closeVote instead.
+ * Dev only: ends the current phase at once, as if its timer had run out,
+ * so a tester doesn't wait: the Night resolves (the Hunter's trap can end
+ * the game) and Dawn starts, Dawn becomes Day, Day becomes the Vote, and
+ * the Vote closes with missing ballots as Abstain. Not a rulebook rule
+ * (the night always runs in full); the caller checks that the request
+ * came from the host.
  *
  * @param {Game} game Game.
  * @param {number} now Current time (epoch ms).
+ * @param {import('./random.js').RandomSource} [random] For radio static.
  * @returns {{ game: Game } | { error: string }} New game or an error code.
  */
-export function skipPhase(game, now) {
+export function skipPhase(game, now, random = cryptoRandom) {
+  if (game.phase === PHASES.VOTE) {
+    return closeVote(game, now);
+  }
   if (!isTimedPhase(game.phase)) {
     return { error: GAME_ERRORS.WRONG_PHASE };
   }
-  const next = structuredClone(game);
-  next.deadline = now;
-  return { game: advance(next, now) };
+  // The same path as the timer, so a skipped phase ends exactly as usual.
+  const due = structuredClone(game);
+  due.deadline = now;
+  return { game: advance(due, now, random) };
 }
 
 /**
@@ -343,14 +414,16 @@ export function nextDeadline(game) {
 
 /**
  * Moves the game past every deadline that has passed: a Night resolves
- * and becomes Dawn, other timed phases end, and a vote whose lock-in ran
- * out closes. The night always runs in full.
+ * and becomes Dawn (or ends the game if the Hunter's trap fires), other
+ * timed phases end, and a vote whose lock-in ran out closes. The night
+ * always runs in full.
  *
  * @param {Game} game Game.
  * @param {number} now Current time (epoch ms).
+ * @param {import('./random.js').RandomSource} [random] For radio static.
  * @returns {Game} The same game if nothing was due, otherwise a new one.
  */
-export function advance(game, now) {
+export function advance(game, now, random = cryptoRandom) {
   let current = game;
   for (let step = 0; step < MAX_STEPS_PER_ADVANCE; step += 1) {
     const due = nextDeadline(current);
@@ -358,13 +431,21 @@ export function advance(game, now) {
       break;
     }
     const next = structuredClone(current);
-    if (next.phase === PHASES.NIGHT) {
-      resolveNight(next);
-    }
     if (next.phase === PHASES.VOTE) {
       finishVote(next, due);
     } else {
-      enterPhase(next, nextPhase(next.phase), due);
+      const outcome =
+        next.phase === PHASES.NIGHT ? resolveNight(next, random) : null;
+      if (outcome) {
+        // "humans win on the spot" ("Hunter").
+        next.outcome = {
+          ...outcome,
+          headId: next.order.find((id) => next.players[id].isHead),
+        };
+        enterPhase(next, PHASES.OVER, due);
+      } else {
+        enterPhase(next, nextPhase(next.phase), due);
+      }
     }
     current = next;
   }

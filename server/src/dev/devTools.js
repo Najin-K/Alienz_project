@@ -102,11 +102,13 @@ export function createDevTools({ store }) {
       }
       let result = null;
       if (current.phase === PHASES.NIGHT && !current.night.actions[bot.id]) {
-        // Pick the first choice. A bot Head abducts the first human.
+        // Pick the first choice(s). A bot Head abducts the first human;
+        // a bot Hunter never sets the trap, so games keep going.
         const prompt = getNightPrompt(current, bot.id);
         result = submitNightAction(current, bot.id, {
           kind: prompt.kind,
-          targetIds: prompt.targetIds.slice(0, 1),
+          targetIds: prompt.targetIds.slice(0, prompt.exactTargets ?? 1),
+          set: false,
         });
       } else if (current.phase === PHASES.VOTE) {
         // Abstain until the host votes, then copy the host's ballot, so
