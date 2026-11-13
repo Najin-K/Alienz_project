@@ -1,6 +1,6 @@
 /**
  * Design tokens. Dark theme is the default (and only) theme for now.
- *
+ *  
  * @version 1.0
  */
 
@@ -22,6 +22,7 @@
   --color-team-humans: #8ab4ff;
   --color-team-aliens: #7cf29c;
   --color-dev: #c9a6ff;
+  --color-backdrop: rgba(0, 0, 0, 0.7);
 
   /* Spacing scale */
   --space-1: 4px;
@@ -29,6 +30,7 @@
   --space-3: 12px;
   --space-4: 16px;
   --space-5: 24px;
+  --space-6: 32px;
 
   /* Type */
   --font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -59,7 +61,12 @@
   --press-offset: 1px;
   --disabled-opacity: 0.45;
   --offline-opacity: 0.55;
+  /* Line icons, such as the sound toggles. */
+  --icon-size: 24px;
+  --icon-stroke: 2;
 
   /* Layout */
   --content-max-width: 480px;
+  /* Strip above the Roles sheet; tapping it closes the sheet. */
+  --sheet-top-gap: 40px;
 }

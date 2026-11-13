@@ -1,7 +1,7 @@
 /**
- * @file Lobby state and actions: the live lobby (players and start check)
- * plus create, join, leave, and the host's start action. Builds on the
- * shared connection from useSocket.js.
+ * @file Lobby state and actions: the live lobby (players, role setup,
+ * start check) plus create, join, leave, and the host's role and start
+ * actions. Builds on the shared connection from useSocket.js.
  *
  * @version 1.0
  */
@@ -64,6 +64,15 @@ export function useLobby() {
     return { ok: true };
   }
 
+  /**
+   * Host only: replace the role setup.
+   *
+   * @param {Record<string, number>} roles Copies by role id.
+   */
+  function setRoles(roles) {
+    return request(CLIENT_EVENTS.ROLES_SET, { roles });
+  }
+
   /** Host only: start the game. */
   function startGame() {
     return request(CLIENT_EVENTS.GAME_START);
@@ -75,6 +84,7 @@ export function useLobby() {
     createRoom,
     joinRoom,
     leaveRoom,
+    setRoles,
     startGame,
   };
 }

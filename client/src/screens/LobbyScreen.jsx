@@ -1,19 +1,33 @@
 /**
- * @file Lobby screen: room code, players, and Start. The host starts the
- * game (rulebook "Setup"); everyone else waits. The server decides whether
- * Start is allowed and says why not.
- *
+ * @file Lobby screen: room code, players, the game's roles, and Start.
+ * The host picks roles and starts the game (rulebook "Setup"); everyone
+ * else sees the public role list. The server decides whether Start is
+ * allowed and says why not. Players who were kicked or left wait here
+ * while the game goes on.
+ *  
  * @version 1.0
  */
 
 import { useState } from 'react';
 import { GAME_ERRORS } from '../../../shared/game.js';
 import PlayerList from '../components/PlayerList.jsx';
+import RoleList from '../components/RoleList.jsx';
+import RolePicker from '../components/RolePicker.jsx';
 import ScreenLayout from '../components/ScreenLayout.jsx';
 import { errorMessage } from '../errorMessages.js';
 
 /** Shown in place of the code when there is none (dev previews). */
 const NO_ROOM_CODE = '----';
+
+/**
+ * @param {Record<string, number>} a A role setup.
+ * @param {Record<string, number>} b Another role setup.
+ * @returns {boolean} True when both pick the same roles and copies.
+ */
+function sameSetup(a, b) {
+  const entries = (setup) => JSON.stringify(Object.entries(setup).sort());
+  return entries(a) === entries(b);
+}
 
 /**
  * @param {object} lobby Public lobby.
@@ -32,11 +46,12 @@ function startBlockedReason(lobby) {
 }
 
 /**
- * @param {object} props Props from useLobby.
+ * @param {object} props Props from useLobby and useGame.
  * @param {object|null} props.lobby Public lobby for this room.
  * @param {string|null} props.playerId This player's id.
  * @param {string|null} props.roomCode This player's room code.
  * @param {() => Promise<object>} props.leaveRoom Leaves the room.
+ * @param {(roles: object) => Promise<object>} props.setRoles Host: roles.
  * @param {() => Promise<object>} props.startGame Host: start.
  * @returns {import('react').ReactElement} The screen.
  */
@@ -45,6 +60,7 @@ export default function LobbyScreen({
   playerId,
   roomCode,
   leaveRoom,
+  setRoles,
   startGame,
 }) {
   const [isBusy, setIsBusy] = useState(false);
@@ -53,6 +69,9 @@ export default function LobbyScreen({
   const isHost = Boolean(lobby) && lobby.hostId === playerId;
   const playerCount = lobby ? lobby.players.length : 0;
   const startError = lobby?.startCheck.error ?? null;
+  // A player who sees the lobby while a game runs was kicked or left: they
+  // wait for the next game ("Lobby, disconnects, and joining").
+  const gameRunning = Boolean(lobby?.inGame);
 
   /** @param {() => Promise<object>} action Request to send. */
   async function run(action) {
@@ -65,25 +84,38 @@ export default function LobbyScreen({
     setIsBusy(false);
   }
 
+  let startArea;
+  if (gameRunning) {
+    startArea = (
+      <p className="message message-info" role="status">
+        A game is in progress. You&apos;ll play in the next one.
+      </p>
+    );
+  } else if (isHost) {
+    startArea = (
+      <>
+        <button
+          type="button"
+          className="button button-primary"
+          disabled={isBusy || Boolean(startError)}
+          onClick={() => run(startGame)}
+        >
+          Start game
+        </button>
+        {startError && (
+          <p className="muted center">{startBlockedReason(lobby)}</p>
+        )}
+      </>
+    );
+  } else {
+    startArea = (
+      <p className="muted center">Waiting for the host to start…</p>
+    );
+  }
+
   const footer = (
     <>
-      {isHost ? (
-        <>
-          <button
-            type="button"
-            className="button button-primary"
-            disabled={isBusy || Boolean(startError)}
-            onClick={() => run(startGame)}
-          >
-            Start game
-          </button>
-          {startError && (
-            <p className="muted center">{startBlockedReason(lobby)}</p>
-          )}
-        </>
-      ) : (
-        <p className="muted center">Waiting for the host to start…</p>
-      )}
+      {startArea}
       <button
         type="button"
         className="button button-ghost"
@@ -99,7 +131,11 @@ export default function LobbyScreen({
   );
 
   return (
-    <ScreenLayout title="Lobby" footer={footer}>
+    <ScreenLayout
+      title="Lobby"
+      footer={footer}
+      roleList={lobby?.roleList}
+    >
       <section className="room-code-card">
         <span className="field-label">Room code</span>
         <span className="room-code">{roomCode ?? NO_ROOM_CODE}</span>
@@ -113,11 +149,34 @@ export default function LobbyScreen({
         <p className="muted">Loading players…</p>
       )}
 
-      <h2 className="section-title">Roles in this game</h2>
-      <p className="muted">
-        One random player is the Head Alien. Everyone else starts as a
-        Civilian, and anyone the Head abducts becomes a Regular Alien.
-      </p>
+      {lobby && (
+        <>
+          <h2 className="section-title">Roles in this game</h2>
+          {isHost && !gameRunning ? (
+            <>
+              <RolePicker
+                options={lobby.roleOptions}
+                setup={lobby.roleSetup}
+                disabled={isBusy}
+                onChange={(roles) => run(() => setRoles(roles))}
+              />
+              {Object.keys(lobby.recommendedSetup).length > 0
+                && !sameSetup(lobby.recommendedSetup, lobby.roleSetup) && (
+                <button
+                  type="button"
+                  className="button button-secondary"
+                  disabled={isBusy}
+                  onClick={() => run(() => setRoles(lobby.recommendedSetup))}
+                >
+                  Use recommended roles for {playerCount} players
+                </button>
+              )}
+            </>
+          ) : (
+            <RoleList roles={lobby.roleList} />
+          )}
+        </>
+      )}
     </ScreenLayout>
   );
 }

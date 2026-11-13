@@ -19,8 +19,9 @@ import { SESSION_STATUS, request, useSocket } from "./useSocket.js";
  *
  * @returns {{ view: object|null, receivedAt: number,
  *   nightAction: Function, castVote: Function, abstain: Function,
- *   closeVote: Function, skipPhase: Function, playAgain: Function, dev: object }} The latest
- *   view (null outside a game) with when it arrived, and the actions.
+ *   closeVote: Function, playAgain: Function, kick: Function,
+ *   leaveGame: Function, dev: object }} The latest view (null outside a
+ *   game, or after being kicked) with when it arrived, and the actions.
  *   Each action resolves to the server's { ok, error } reply.
  */
 export function useGame() {
@@ -49,9 +50,11 @@ export function useGame() {
     /**
      * @param {string} kind NIGHT_ACTIONS value.
      * @param {string[]} targetIds Chosen players; empty to skip.
+     * @param {{ roleIds?: string[], text?: string }} [extra] The Head's
+     *   role picks (one per target) or the Hive Mind's message.
      */
-    nightAction: (kind, targetIds) =>
-      request(CLIENT_EVENTS.NIGHT_ACTION, { kind, targetIds }),
+    nightAction: (kind, targetIds, extra = {}) =>
+      request(CLIENT_EVENTS.NIGHT_ACTION, { kind, targetIds, ...extra }),
 
     /** @param {string} targetId Player voted for. */
     castVote: (targetId) => request(CLIENT_EVENTS.VOTE_CAST, { targetId }),
@@ -61,17 +64,26 @@ export function useGame() {
     /** Host only. */
     closeVote: () => request(CLIENT_EVENTS.VOTE_CLOSE),
 
-    /** Host only, at Night, Dawn, or Day: end the phase now. */
-    skipPhase: () => request(CLIENT_EVENTS.PHASE_SKIP),
-
     /** Host only, after Game Over: back to the lobby, same room. */
     playAgain: () => request(CLIENT_EVENTS.GAME_PLAY_AGAIN),
+
+    /**
+     * Host only, during a game.
+     *
+     * @param {string} playerId Player to kick.
+     */
+    kick: (playerId) => request(CLIENT_EVENTS.GAME_KICK, { playerId }),
+
+    /** Anyone but the host, during a game: works like being kicked. */
+    leaveGame: () => request(CLIENT_EVENTS.GAME_LEAVE),
 
     /** Dev-only helpers; the server ignores them outside development. */
     dev: {
       addBots: () => request(DEV_EVENTS.ADD_BOTS),
       revealAll: () => request(DEV_EVENTS.REVEAL_ALL),
       endGame: () => request(DEV_EVENTS.END_GAME),
+      /** Host only, in any phase but Game Over. */
+      skipPhase: () => request(DEV_EVENTS.SKIP_PHASE),
     },
   };
 }
