@@ -1,5 +1,5 @@
 /**
- * @file Unit tests for the round rules: the Head's abduction, vote
+ * @file Unit tests for Milestone 2 rules: the Head's abduction, vote
  * results (threshold edge cases and ties), and every win check. Rulebook
  * "Head Alien", "Conversion, curing, and role changes", "Voting", and
  * "Teams and win conditions".
@@ -39,6 +39,7 @@ function newGame(count, seed = 1) {
   return createGame({
     id: "g",
     playerIds: Array.from({ length: count }, (_, i) => `p${i + 1}`),
+    roleSetup: {},
     random: createSeededRandom(seed),
     now: START,
   });
@@ -193,6 +194,7 @@ describe("night resolution", () => {
     for (const id of [a, b]) {
       assert.equal(game.players[id].team, TEAMS.ALIENS);
       assert.equal(game.players[id].role, ROLES.REGULAR_ALIEN);
+      assert.equal(game.players[id].roleSinceRound, 2);
       assert.deepEqual(
         game.dawn.notices[id].map((n) => n.kind),
         [NOTICE_KINDS.ABDUCTED],
