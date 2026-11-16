@@ -31,9 +31,22 @@ const MESSAGES = Object.freeze({
   [GAME_ERRORS.ALREADY_IN_GAME]: "A game is already running.",
   [GAME_ERRORS.TOO_FEW_PLAYERS]: "Not enough players yet.",
   [GAME_ERRORS.TOO_MANY_PLAYERS]: "Too many players for one game.",
+  [GAME_ERRORS.ROLE_SETUP_INVALID]: "That role setup isn't allowed.",
+  [GAME_ERRORS.TOO_MANY_ROLES]:
+    "More roles than players. Remove a role or add players.",
+  [GAME_ERRORS.PAIRED_ROLES]:
+    "The Hive Mind and Radio Operator must be picked together.",
+  [GAME_ERRORS.ROLE_NOT_AVAILABLE]: "That role isn't playable yet.",
   [GAME_ERRORS.WRONG_PHASE]: "That isn't possible right now.",
   [GAME_ERRORS.INVALID_ACTION]: "That action isn't allowed.",
   [GAME_ERRORS.INVALID_TARGET]: "Pick one of the players shown.",
+  [GAME_ERRORS.INVALID_ROLE_CHOICE]:
+    "That role isn't available. Pick another one.",
+  [GAME_ERRORS.MESSAGE_TOO_LONG]: "That message is too long.",
+  [GAME_ERRORS.HYPNOTIZED]:
+    "You are hypnotized. Your vote copies someone else's this round.",
+  [GAME_ERRORS.CANNOT_KICK_SELF]: "You can't kick yourself.",
+  [GAME_ERRORS.HOST_CANNOT_LEAVE]: "The host can't leave a game in progress.",
 });
 const FALLBACK_MESSAGE = "Something went wrong. Please try again.";
 

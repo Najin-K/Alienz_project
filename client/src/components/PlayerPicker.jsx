@@ -1,7 +1,7 @@
 /**
  * @file A list of players to pick from, with large tap targets. Used for
  * night actions and votes. The parent decides what a tap does.
- *
+ *  
  * @version 1.0
  */
 
@@ -13,6 +13,7 @@
  *   player.
  * @param {string} props.selectedLabel Badge on each current pick.
  * @param {string|null} [props.selfId] Marks "(you)" when listed.
+ * @param {boolean} [props.disabled] Disables every choice.
  * @returns {import('react').ReactElement} The list.
  */
 export default function PlayerPicker({
@@ -21,6 +22,7 @@ export default function PlayerPicker({
   onPick,
   selectedLabel,
   selfId = null,
+  disabled = false,
 }) {
   return (
     <ul className="picker">
@@ -33,6 +35,7 @@ export default function PlayerPicker({
               className={isSelected ? 'picker-option is-selected'
                 : 'picker-option'}
               aria-pressed={isSelected}
+              disabled={disabled}
               onClick={() => onPick(player.id)}
             >
               <span className="picker-name">

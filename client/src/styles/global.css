@@ -2,7 +2,7 @@
  * Global styles: reset, dark base, screen layout, and shared controls.
  * Mobile-first: built for a 360px-wide portrait phone, then centered in a
  * column on wider screens. No hover-only interactions.
- *
+ *  
  * @version 1.0
  */
 
@@ -66,9 +66,19 @@ p {
   gap: var(--space-1);
 }
 
+.screen-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+/* A long title wraps instead of pushing the header buttons off screen. */
 .screen-title {
+  min-width: 0;
   font-size: var(--font-size-xl);
   line-height: var(--line-height-tight);
+  overflow-wrap: break-word;
 }
 
 .screen-subtitle {
@@ -112,6 +122,13 @@ p {
 
 .section-title {
   font-size: var(--font-size-lg);
+}
+
+.placeholder-note {
+  padding: var(--space-4);
+  border: var(--border-width) dashed var(--color-border);
+  border-radius: var(--radius);
+  color: var(--color-text-muted);
 }
 
 .message {
@@ -225,6 +242,12 @@ p {
   border-color: var(--color-border);
   background: transparent;
   color: var(--color-text-muted);
+}
+
+/* A button sized to its label, for headers. */
+.button-inline {
+  width: auto;
+  flex-shrink: 0;
 }
 
 /* Badges */
@@ -419,6 +442,11 @@ p {
   outline-offset: var(--focus-offset);
 }
 
+.picker-option:disabled {
+  cursor: not-allowed;
+  opacity: var(--disabled-opacity);
+}
+
 .picker-name {
   font-weight: var(--font-weight-strong);
   overflow-wrap: anywhere;
@@ -466,6 +494,104 @@ p {
   color: var(--color-accent);
 }
 
+/* Lobby: role list and picker */
+
+.role-list-items,
+.role-picker-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.role-list-item {
+  display: flex;
+  justify-content: space-between;
+  padding: var(--space-2) var(--space-4);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.role-list-note {
+  margin-top: var(--space-2);
+}
+
+.role-picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.role-picker-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.role-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.role-row-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.role-row-name {
+  font-weight: var(--font-weight-strong);
+}
+
+.role-row-summary {
+  font-size: var(--font-size-sm);
+}
+
+.stepper {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.stepper-button {
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-lg);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.stepper-button:disabled {
+  cursor: not-allowed;
+  opacity: var(--disabled-opacity);
+}
+
+.stepper-button:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.stepper-value {
+  min-width: var(--space-5);
+  font-weight: var(--font-weight-strong);
+  text-align: center;
+}
+
 /* Dev-only panel */
 
 .dev-panel {
@@ -498,7 +624,7 @@ p {
   font-size: var(--font-size-sm);
 }
 
-/* Game: vote results and Game Over */
+/* Game: announcements and results */
 
 .message-info {
   border: var(--border-width) solid var(--color-border);
@@ -523,4 +649,266 @@ p {
   border: var(--border-width) solid var(--color-border);
   background: var(--color-surface);
   color: var(--color-text-muted);
+}
+
+/* Night: Head's role choice and Hive Mind message */
+
+.role-choice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.message-input {
+  resize: vertical;
+}
+
+/* Roles sheet: full height on phones with a strip above it to tap away;
+   a centered column on wider screens. Only the body scrolls. */
+
+:root:has(.sheet[open]) {
+  overflow: hidden;
+}
+
+.sheet {
+  position: fixed;
+  inset: calc(env(safe-area-inset-top) + var(--sheet-top-gap)) 0 0;
+  width: 100%;
+  max-width: var(--content-max-width);
+  height: auto;
+  max-height: none;
+  margin: 0 auto;
+  padding: 0;
+  border: var(--border-width) solid var(--color-border);
+  border-bottom: none;
+  border-radius: var(--radius) var(--radius) 0 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+.sheet[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.sheet::backdrop {
+  background: var(--color-backdrop);
+}
+
+.sheet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) max(var(--space-4), env(safe-area-inset-right))
+    var(--space-3) max(var(--space-4), env(safe-area-inset-left));
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.sheet-title {
+  font-size: var(--font-size-xl);
+  line-height: var(--line-height-tight);
+}
+
+.sheet-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-6);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-4) max(var(--space-4), env(safe-area-inset-right))
+    max(var(--space-6), env(safe-area-inset-bottom))
+    max(var(--space-4), env(safe-area-inset-left));
+}
+
+.sheet-section,
+.sheet-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.sheet-section-title {
+  margin: 0;
+  font-size: var(--font-size-lg);
+}
+
+.sheet-group-title {
+  margin: var(--space-2) 0 0;
+}
+
+.role-info-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.role-info {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.role-info.is-in-game {
+  border-color: var(--color-accent);
+}
+
+.role-info-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.role-info-name {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-strong);
+}
+
+.role-info-head .badge {
+  flex-shrink: 0;
+}
+
+.role-info-notes,
+.night-order,
+.rules-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding-left: var(--space-5);
+}
+
+.role-info-notes {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.night-order-label {
+  font-weight: var(--font-weight-strong);
+}
+
+.night-order-note {
+  display: block;
+}
+
+/* Kicking and leaving (rulebook "Lobby, disconnects, and joining") */
+
+.button-danger {
+  border-color: var(--color-danger);
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
+}
+
+/* Second-tap confirm: full-width buttons stacked, or inline in a row. */
+.confirm-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.confirm-actions.is-inline {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  margin-left: auto;
+}
+
+/* The host's Players page: the Kick button wraps under a long name. */
+.kick-row {
+  flex-wrap: wrap;
+}
+
+.kick-row .player-badges {
+  margin-left: auto;
+}
+
+/* Game Over when the Head left: each player's role and team. */
+.reveal-role {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  text-align: right;
+}
+
+/* Header actions: the Roles button and the Sound button, on the right. */
+.screen-header-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Sound panel: a sheet sized to its content at the bottom of the screen. */
+.sheet-compact {
+  inset: auto 0 0;
+}
+
+.sound-sheet-body {
+  gap: var(--space-5);
+}
+
+.sound-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.sound-slider {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.sound-slider-head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-weight: var(--font-weight-strong);
+}
+
+/* The browser's own slider in the accent color, with a full tap height. */
+.sound-slider input[type="range"] {
+  width: 100%;
+  min-height: var(--tap-min);
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+
+.sound-slider input[type="range"]:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+/* A square button holding only an icon. */
+.button-icon {
+  width: var(--tap-min);
+  flex-shrink: 0;
+  padding: 0;
+}
+
+.button-icon.is-off {
+  color: var(--color-text-muted);
+}
+
+.icon {
+  width: var(--icon-size);
+  height: var(--icon-size);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--icon-stroke);
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }

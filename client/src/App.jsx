@@ -1,18 +1,21 @@
 /**
  * @file App root. Picks the screen from state, no router: Home when not in
- * a room, the game phase's screen when the server has sent a game view,
- * otherwise the Lobby. In dev builds, ?screen=<id> previews the screens
- * that need no game data (see screens/index.js).
- *
+ * a room, the game phase's screen when the server has sent a game view
+ * (or the host's Players page, when open), otherwise the Lobby. In dev
+ * builds, ?screen=<id> previews the screens that need no game data (see
+ * screens/index.js).
+ *  
  * @version 1.0
  */
 
 import { useState } from 'react';
+import { PHASES } from '../../shared/game.js';
 import DevPanel from './components/DevPanel.jsx';
 import ScreenLayout from './components/ScreenLayout.jsx';
 import { useGame } from './hooks/useGame.js';
 import { useLobby } from './hooks/useLobby.js';
 import { SESSION_STATUS } from './hooks/useSocket.js';
+import { usePhaseAlert } from './hooks/useSound.js';
 import {
   PHASE_SCREENS,
   PREVIEWABLE_SCREENS,
@@ -40,22 +43,32 @@ function readPreviewScreen() {
 /**
  * @param {string} status A SESSION_STATUS value.
  * @param {object|null} view The game view, if any.
+ * @param {boolean} showPlayers Whether the host has the Players page open.
  * @returns {string} The screen id to show.
  */
-function pickScreen(status, view) {
+function pickScreen(status, view, showPlayers) {
   if (status !== SESSION_STATUS.ACTIVE) {
     return SCREEN.HOME;
   }
-  return view ? PHASE_SCREENS[view.phase] : SCREEN.LOBBY;
+  if (!view) {
+    return SCREEN.LOBBY;
+  }
+  return showPlayers ? SCREEN.PLAYERS : PHASE_SCREENS[view.phase];
 }
 
 /** @returns {import('react').ReactElement} The app. */
 export default function App() {
   const [previewScreen] = useState(readPreviewScreen);
+  // The game the host opened the Players page in, so it closes by itself
+  // when that game ends.
+  const [playersGameId, setPlayersGameId] = useState(null);
   const lobbyState = useLobby();
   const game = useGame();
   const { status, isConnected } = lobbyState;
   const { view } = game;
+  usePhaseAlert(view);
+  const showPlayers = Boolean(view) && view.me.isHost
+    && view.phase !== PHASES.OVER && view.gameId === playersGameId;
 
   let content;
   if (!previewScreen && status === SESSION_STATUS.RESUMING) {
@@ -65,8 +78,16 @@ export default function App() {
       </ScreenLayout>
     );
   } else {
-    const Screen = SCREEN_COMPONENTS[previewScreen ?? pickScreen(status, view)];
-    content = <Screen {...lobbyState} {...game} />;
+    const Screen = SCREEN_COMPONENTS[
+      previewScreen ?? pickScreen(status, view, showPlayers)];
+    content = (
+      <Screen
+        {...lobbyState}
+        {...game}
+        openPlayers={() => setPlayersGameId(view?.gameId ?? null)}
+        closePlayers={() => setPlayersGameId(null)}
+      />
+    );
   }
 
   return (
@@ -82,6 +103,7 @@ export default function App() {
         <DevPanel
           key={view?.gameId ?? 'lobby'}
           inGame={Boolean(view)}
+          hostPhase={view?.me.isHost ? view.phase : null}
           dev={game.dev}
         />
       )}

@@ -13,6 +13,7 @@ import GameOverScreen from "./GameOverScreen.jsx";
 import HomeScreen from "./HomeScreen.jsx";
 import LobbyScreen from "./LobbyScreen.jsx";
 import NightScreen from "./NightScreen.jsx";
+import PlayersScreen from "./PlayersScreen.jsx";
 import VoteScreen from "./VoteScreen.jsx";
 
 /** Screen ids. */
@@ -24,6 +25,8 @@ export const SCREEN = Object.freeze({
   DAY: "day",
   VOTE: "vote",
   GAME_OVER: "gameOver",
+  /** The host's Players page (kick), opened from any game phase. */
+  PLAYERS: "players",
 });
 
 /** Component for each screen id. */
@@ -35,6 +38,7 @@ export const SCREEN_COMPONENTS = Object.freeze({
   [SCREEN.DAY]: DayScreen,
   [SCREEN.VOTE]: VoteScreen,
   [SCREEN.GAME_OVER]: GameOverScreen,
+  [SCREEN.PLAYERS]: PlayersScreen,
 });
 
 /** Screen for each game phase (rulebook "Round structure"). */

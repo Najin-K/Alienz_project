@@ -1,7 +1,7 @@
 /**
  * @file Phase countdown. The server sends time remaining (not a clock
  * time), so a phone with a wrong clock still counts down correctly.
- *
+ *  
  * @version 1.0
  */
 
