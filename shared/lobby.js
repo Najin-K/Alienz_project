@@ -10,7 +10,7 @@
  * Letters used in room codes. I, L, and O are left out because they are
  * easy to confuse with 1 and 0.
  */
-export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ';
+export const ROOM_CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ";
 
 /** Number of letters in a room code. */
 export const ROOM_CODE_LENGTH = 4;
@@ -18,21 +18,30 @@ export const ROOM_CODE_LENGTH = 4;
 /** Longest display name a player can pick. */
 export const NAME_MAX_LENGTH = 16;
 
+/**
+ * Most spectators in one room. Spectators watch without playing and don't
+ * count toward the game's 5 to 20 players (Kevin, 2026-12-01).
+ */
+export const MAX_SPECTATORS = 10;
+
 /** Error codes returned in { ok: false, error } acknowledgements. */
 export const LOBBY_ERRORS = Object.freeze({
-  NAME_REQUIRED: 'NAME_REQUIRED',
-  NAME_TOO_LONG: 'NAME_TOO_LONG',
-  NAME_TAKEN: 'NAME_TAKEN',
-  ROOM_CODE_INVALID: 'ROOM_CODE_INVALID',
-  ROOM_NOT_FOUND: 'ROOM_NOT_FOUND',
-  ALREADY_IN_ROOM: 'ALREADY_IN_ROOM',
-  NOT_IN_ROOM: 'NOT_IN_ROOM',
-  SESSION_NOT_FOUND: 'SESSION_NOT_FOUND',
+  NAME_REQUIRED: "NAME_REQUIRED",
+  NAME_TOO_LONG: "NAME_TOO_LONG",
+  NAME_TAKEN: "NAME_TAKEN",
+  ROOM_CODE_INVALID: "ROOM_CODE_INVALID",
+  ROOM_NOT_FOUND: "ROOM_NOT_FOUND",
+  ALREADY_IN_ROOM: "ALREADY_IN_ROOM",
+  NOT_IN_ROOM: "NOT_IN_ROOM",
+  SESSION_NOT_FOUND: "SESSION_NOT_FOUND",
   /** Joining or leaving while a game is running. */
-  GAME_IN_PROGRESS: 'GAME_IN_PROGRESS',
-  SERVER_ERROR: 'SERVER_ERROR',
+  GAME_IN_PROGRESS: "GAME_IN_PROGRESS",
+  /** The room already has MAX_SPECTATORS spectators. */
+  SPECTATORS_FULL: "SPECTATORS_FULL",
+
+  SERVER_ERROR: "SERVER_ERROR",
   /** Set by the client when the server does not answer in time. */
-  SERVER_UNREACHABLE: 'SERVER_UNREACHABLE',
+  SERVER_UNREACHABLE: "SERVER_UNREACHABLE",
 });
 
 const NOT_A_LETTER = /[^A-Z]/g;
@@ -46,9 +55,9 @@ const WHITESPACE_RUN = /\s+/g;
  * @returns {string} The cleaned code, possibly empty.
  */
 export function normalizeRoomCode(value) {
-  return typeof value === 'string'
-    ? value.toUpperCase().replace(NOT_A_LETTER, '')
-    : '';
+  return typeof value === "string"
+    ? value.toUpperCase().replace(NOT_A_LETTER, "")
+    : "";
 }
 
 /**
@@ -58,8 +67,10 @@ export function normalizeRoomCode(value) {
  * @returns {boolean} True when the code could be a real room code.
  */
 export function isRoomCodeFormat(code) {
-  return code.length === ROOM_CODE_LENGTH
-    && [...code].every((letter) => ROOM_CODE_ALPHABET.includes(letter));
+  return (
+    code.length === ROOM_CODE_LENGTH &&
+    [...code].every((letter) => ROOM_CODE_ALPHABET.includes(letter))
+  );
 }
 
 /**
@@ -70,11 +81,11 @@ export function isRoomCodeFormat(code) {
  * @returns {string} The cleaned name, possibly empty.
  */
 export function normalizeName(value) {
-  if (typeof value !== 'string') {
-    return '';
+  if (typeof value !== "string") {
+    return "";
   }
   return value
-    .replace(WHITESPACE_RUN, ' ')
-    .replace(CONTROL_CHARACTERS, '')
+    .replace(WHITESPACE_RUN, " ")
+    .replace(CONTROL_CHARACTERS, "")
     .trim();
 }

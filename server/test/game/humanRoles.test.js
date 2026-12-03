@@ -98,7 +98,7 @@ const nextNight = (game) =>
 const kinds = (game, id) => (game.dawn.notices[id] ?? []).map((n) => n.kind);
 const room = (game) => ({
   hostId: game.order[0],
-  players: game.order.map((id) => ({ id, name: `N${id}`, connected: true })),
+  members: game.order.map((id) => ({ id, name: `N${id}`, connected: true })),
 });
 const view = (game, id) => getPlayerView(game, room(game), id, START);
 

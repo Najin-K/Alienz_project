@@ -89,7 +89,7 @@ async function createRoom(store, count = PLAYER_COUNT) {
     code: ROOM_CODE,
     hostId: HOST_ID,
     createdAt: START,
-    players,
+    members: players,
     roleSetup: {},
     game: null,
   });
@@ -306,7 +306,7 @@ describe("kicking and leaving", () => {
 
     const room = await store.getRoom(ROOM_CODE);
     assert.ok(
-      room.players.some((player) => player.id === targetId),
+      room.members.some((player) => player.id === targetId),
       "still in the room",
     );
     assert.equal(room.game.order.includes(targetId), false);
@@ -447,7 +447,7 @@ describe("kicking and leaving", () => {
     assert.equal(waiting.ok, true);
     const room = await store.getRoom(ROOM_CODE);
     assert.equal(
-      room.players.some((player) => player.id === targetId),
+      room.members.some((player) => player.id === targetId),
       false,
     );
   });

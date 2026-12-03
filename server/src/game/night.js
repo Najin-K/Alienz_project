@@ -46,6 +46,13 @@ import {
   radioSilentNotice,
   twinConvertedNotice,
 } from "./messages.js";
+import {
+  JAMMED_RADIO,
+  LOG_KINDS,
+  LOG_OUTCOMES,
+  logEntry,
+  skipEntry,
+} from "./nightLog.js";
 import { shuffle } from "./random.js";
 import { ROLES, getRole } from "./roles.js";
 
@@ -344,10 +351,24 @@ function inSafeRound(player, round) {
 }
 
 /**
+ * Adds tonight to the game's history, which only spectators see: the
+ * night log and every player's dawn notices. The vote fills in `vote`.
+ *
+ * @param {object} game Game to change in place.
+ * @param {object[]} log Tonight's log entries (nightLog.js).
+ * @param {Record<string, object[]>} notices Tonight's notices by player.
+ */
+function addHistory(game, log, notices) {
+  game.history ??= [];
+  game.history.push({ round: game.round, log, notices, vote: null });
+}
+
+/**
  * Resolves the night that just ended, in "Night resolution order", and
  * writes each player's private dawn notices. Changes the game in place;
  * the caller passes a copy. The Roles sheet shows this order from
- * NIGHT_ORDER in shared/roles.js; change both together.
+ * NIGHT_ORDER in shared/roles.js; change both together. Each step also
+ * writes what it did to the night log in game.history (spectators only).
  *
  * @param {object} game Game at the end of its Night.
  * @param {import('./random.js').RandomSource} random For radio static.
@@ -360,9 +381,15 @@ export function resolveNight(game, random) {
   const notify = (playerId, notice) => {
     (notices[playerId] ??= []).push(notice);
   };
+  /** @type {object[]} */
+  const log = [];
+  const record = (entry) => {
+    log.push(entry);
+  };
   const { players, round } = game;
   const actions = Object.entries(game.night.actions);
   const byKind = (kind) => actions.filter(([, action]) => action.kind === kind);
+  const O = LOG_OUTCOMES;
 
   /**
    * Converts a player; a converted twin's partner is told ("Twins"), if
@@ -389,15 +416,21 @@ export function resolveNight(game, random) {
       if (players[id].egg?.incubatorId === incubatorId) {
         players[id].egg = null;
         notify(id, eggRemovedNotice());
+        record(logEntry(LOG_KINDS.EGG_LOST, null, [id], O.DONE));
       }
     }
   };
 
-  /** A heal: cures an alien or removes an egg; nothing on the Head. */
+  /**
+   * A heal: cures an alien or removes an egg; nothing on the Head.
+   *
+   * @returns {{ outcome: string, newRoleId?: string }} What it did, for
+   *   the log.
+   */
   const heal = (playerId) => {
     const player = players[playerId];
     if (player.isHead) {
-      return;
+      return { outcome: O.HEAD_IMMUNE };
     }
     if (player.team === TEAMS.ALIENS) {
       const alienRole = player.role;
@@ -409,22 +442,48 @@ export function resolveNight(game, random) {
         game.alienRolesGone.push(alienRole);
       }
       notify(playerId, curedNotice(getRole(player.role).name));
+      const cured = { outcome: O.CURED, newRoleId: player.role };
       if (alienRole === ROLES.INCUBATOR) {
-        removeEggsFrom(playerId);
+        // Logged after the cure itself.
+        return { ...cured, incubator: true };
       }
-    } else if (player.egg) {
+      return cured;
+    }
+    if (player.egg) {
       player.egg = null;
       notify(playerId, eggRemovedNotice());
+      return { outcome: O.EGG_REMOVED };
     }
+    return { outcome: O.NO_EFFECT };
   };
+
+  const messages = byKind(NIGHT_ACTIONS.MESSAGE)
+    .map(([, action]) => action.text)
+    .filter((text) => text !== "");
 
   // Step 1: the Jammer jams a player. Everyone targeted gets the same
   // notice; a jammed human's night action fails.
   const jammed = new Set();
-  for (const [, action] of byKind(NIGHT_ACTIONS.JAM)) {
+  for (const [jammerId, action] of byKind(NIGHT_ACTIONS.JAM)) {
+    if (action.targetIds.length === 0) {
+      record(skipEntry(jammerId, action.kind));
+    }
     for (const targetId of action.targetIds) {
       jammed.add(targetId);
       notify(targetId, jammedNotice());
+      const targetAction = game.night.actions[targetId];
+      let stopped = null;
+      if (JAMMABLE.has(targetAction?.kind)) {
+        stopped = targetAction.kind;
+      } else if (
+        players[targetId].role === ROLES.RADIO_OPERATOR &&
+        messages.length > 0
+      ) {
+        stopped = JAMMED_RADIO;
+      }
+      record(
+        logEntry(LOG_KINDS.JAM, jammerId, [targetId], O.DONE, { stopped }),
+      );
     }
   }
   const works = (playerId, action) =>
@@ -433,9 +492,22 @@ export function resolveNight(game, random) {
   // Step 2: the Tinfoil Hatter puts a hat on a player.
   const hatted = new Set();
   for (const [playerId, action] of byKind(NIGHT_ACTIONS.HAT)) {
-    if (works(playerId, action)) {
+    if (action.targetIds.length === 0) {
+      record(skipEntry(playerId, action.kind));
+      continue;
+    }
+    const ok = works(playerId, action);
+    if (ok) {
       action.targetIds.forEach((id) => hatted.add(id));
     }
+    record(
+      logEntry(
+        LOG_KINDS.HAT,
+        playerId,
+        action.targetIds,
+        ok ? O.DONE : O.JAMMED,
+      ),
+    );
   }
 
   // Step 3: the Hunter sets the trap, if he chose to. Setting it uses it
@@ -445,6 +517,9 @@ export function resolveNight(game, random) {
     if (action.set) {
       players[playerId].spent.trap = true;
       traps.add(playerId);
+      record(logEntry(LOG_KINDS.TRAP, playerId, [], O.DONE));
+    } else {
+      record(skipEntry(playerId, action.kind));
     }
   }
 
@@ -453,22 +528,33 @@ export function resolveNight(game, random) {
   // cured player's safe round blocks it; the Head is told it was blocked.
   const headId = game.order.find((id) => players[id].isHead);
   const abduction = byKind(NIGHT_ACTIONS.ABDUCT)[0]?.[1] ?? null;
-  if (abduction?.targetIds.some((id) => traps.has(id))) {
+  if (abduction?.targetIds.length === 0) {
+    record(skipEntry(headId, abduction.kind));
+  }
+  const trapped = abduction?.targetIds.find((id) => traps.has(id));
+  if (trapped) {
+    record(logEntry(LOG_KINDS.ABDUCT, headId, [trapped], O.TRAP_FIRED));
     game.dawn = { notices: {} };
+    addHistory(game, log, {});
     return { winner: TEAMS.HUMANS, reason: OUTCOME_REASONS.TRAP };
   }
   abduction?.targetIds.forEach((targetId, index) => {
     const target = players[targetId];
+    const logAbduction = (outcome, extra) =>
+      record(logEntry(LOG_KINDS.ABDUCT, headId, [targetId], outcome, extra));
     if (target.team !== TEAMS.HUMANS) {
+      logAbduction(O.ALIEN_TARGET);
       return;
     }
     if (hatted.has(targetId)) {
       notify(headId, abductionBlockedNotice(targetId));
       notify(targetId, hatProtectedNotice());
+      logAbduction(O.HAT_BLOCKED);
       return;
     }
     if (inSafeRound(target, round)) {
       notify(headId, abductionBlockedNotice(targetId));
+      logAbduction(O.SAFE_ROUND);
       return;
     }
     const chosen = abduction.roleIds[index];
@@ -478,6 +564,7 @@ export function resolveNight(game, random) {
     target.egg = null;
     convert(targetId, roleId);
     notify(targetId, abductedNotice(getRole(roleId).name));
+    logAbduction(O.DONE, { newRoleId: roleId });
   });
 
   // Step 5: the Incubator plants an egg. On an alien, under a hat, or on
@@ -486,17 +573,23 @@ export function resolveNight(game, random) {
   for (const [incubatorId, action] of byKind(NIGHT_ACTIONS.PLANT_EGG)) {
     const [targetId] = action.targetIds;
     if (!targetId) {
+      record(skipEntry(incubatorId, action.kind));
       continue;
     }
     const incubator = players[incubatorId];
     const target = players[targetId];
-    if (
-      target.team !== TEAMS.HUMANS ||
-      hatted.has(targetId) ||
-      inSafeRound(target, round)
-    ) {
+    let blockedBy = null;
+    if (target.team !== TEAMS.HUMANS) {
+      blockedBy = O.ALIEN_TARGET;
+    } else if (hatted.has(targetId)) {
+      blockedBy = O.HAT_BLOCKED;
+    } else if (inSafeRound(target, round)) {
+      blockedBy = O.SAFE_ROUND;
+    }
+    if (blockedBy) {
       incubator.blockedEggTarget = targetId;
       notify(incubatorId, eggDidntTakeNotice());
+      record(logEntry(LOG_KINDS.EGG, incubatorId, [targetId], blockedBy));
       continue;
     }
     const hatchRound = round + INCUBATION_NIGHTS;
@@ -504,6 +597,11 @@ export function resolveNight(game, random) {
     incubator.spent.egg = true;
     incubator.blockedEggTarget = null;
     notify(targetId, eggPlantedNotice(INCUBATION_NIGHTS, hatchRound));
+    record(
+      logEntry(LOG_KINDS.EGG, incubatorId, [targetId], O.DONE, {
+        hatchRound,
+      }),
+    );
   }
 
   // Step 6: the Hypnotist hypnotizes a player. A hat blocks it; the use
@@ -511,38 +609,66 @@ export function resolveNight(game, random) {
   for (const [hypnotistId, action] of byKind(NIGHT_ACTIONS.HYPNOTIZE)) {
     const [victimId] = action.targetIds;
     if (!victimId) {
+      record(skipEntry(hypnotistId, action.kind));
       continue;
     }
     if (hatted.has(victimId)) {
       notify(hypnotistId, hypnosisDidntTakeNotice());
+      record(
+        logEntry(LOG_KINDS.HYPNOSIS, hypnotistId, [victimId], O.HAT_BLOCKED),
+      );
       continue;
     }
     players[victimId].hypnotizedBy = hypnotistId;
     players[hypnotistId].spent.hypnosis = true;
     notify(victimId, hypnotizedNotice());
+    record(logEntry(LOG_KINDS.HYPNOSIS, hypnotistId, [victimId], O.DONE));
   }
 
   // Step 7: each Conspiracy Theorist checks three players and learns how
   // many are aliens. Egg carriers still count as human.
   for (const [checkerId, action] of byKind(NIGHT_ACTIONS.CHECK)) {
-    if (
-      !works(checkerId, action) ||
-      action.targetIds.length !== CONSPIRACY_PICKS
-    ) {
+    const logCheck = (outcome, extra) =>
+      record(
+        logEntry(LOG_KINDS.CHECK, checkerId, action.targetIds, outcome, extra),
+      );
+    if (action.targetIds.length === 0) {
+      record(skipEntry(checkerId, action.kind));
+      continue;
+    }
+    if (!works(checkerId, action)) {
+      logCheck(O.JAMMED);
+      continue;
+    }
+    if (action.targetIds.length !== CONSPIRACY_PICKS) {
+      logCheck(O.TOO_FEW_PICKS);
       continue;
     }
     const count = action.targetIds.filter(
       (id) => players[id].team === TEAMS.ALIENS,
     ).length;
     notify(checkerId, checkResultNotice(action.targetIds, count));
+    logCheck(O.DONE, { count });
   }
 
   // Step 8: the Doctor heals a player. Nothing is announced and the
   // Doctor isn't told the result.
   for (const [doctorId, action] of byKind(NIGHT_ACTIONS.HEAL)) {
     const [targetId] = action.targetIds;
-    if (targetId && works(doctorId, action)) {
-      heal(targetId);
+    if (!targetId) {
+      record(skipEntry(doctorId, action.kind));
+      continue;
+    }
+    if (!works(doctorId, action)) {
+      record(logEntry(LOG_KINDS.HEAL, doctorId, [targetId], O.JAMMED));
+      continue;
+    }
+    const { incubator, ...result } = heal(targetId);
+    record(
+      logEntry(LOG_KINDS.HEAL, doctorId, [targetId], result.outcome, result),
+    );
+    if (incubator) {
+      removeEggsFrom(targetId);
     }
   }
 
@@ -556,15 +682,24 @@ export function resolveNight(game, random) {
     if (player.team === TEAMS.HUMANS) {
       convert(playerId, ROLES.REGULAR_ALIEN);
       notify(playerId, eggHatchedNotice(getRole(ROLES.REGULAR_ALIEN).name));
+      record(logEntry(LOG_KINDS.HATCH, null, [playerId], O.DONE));
+    } else {
+      record(logEntry(LOG_KINDS.HATCH, null, [playerId], O.WASTED));
     }
   }
 
   // Step 10: dawn. The Hive Mind's message reaches every alien, including
   // tonight's converts, and every Radio Operator through static. It still
   // goes out if the Hive Mind was cured tonight.
-  const messages = byKind(NIGHT_ACTIONS.MESSAGE)
-    .map(([, action]) => action.text)
-    .filter((text) => text !== "");
+  for (const [hiveId, action] of byKind(NIGHT_ACTIONS.MESSAGE)) {
+    record(
+      action.text === ""
+        ? skipEntry(hiveId, action.kind)
+        : logEntry(LOG_KINDS.MESSAGE, hiveId, [], O.DONE, {
+            text: action.text,
+          }),
+    );
+  }
   for (const text of messages) {
     for (const playerId of game.order) {
       if (players[playerId].team === TEAMS.ALIENS) {
@@ -597,5 +732,6 @@ export function resolveNight(game, random) {
   }
 
   game.dawn = { notices };
+  addHistory(game, log, notices);
   return null;
 }

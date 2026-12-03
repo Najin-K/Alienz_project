@@ -7,7 +7,9 @@
 import { GAME_ERRORS } from "../../shared/game.js";
 import {
   LOBBY_ERRORS,
+  MAX_SPECTATORS,
   NAME_MAX_LENGTH,
+
   ROOM_CODE_LENGTH,
 } from "../../shared/lobby.js";
 
@@ -23,7 +25,10 @@ const MESSAGES = Object.freeze({
   [LOBBY_ERRORS.NOT_IN_ROOM]: "You are not in a room.",
   [LOBBY_ERRORS.SESSION_NOT_FOUND]: "That room has closed.",
   [LOBBY_ERRORS.GAME_IN_PROGRESS]:
-    "A game is in progress. You can join when it ends.",
+    "A game is in progress. You can join when it ends, or watch it as a " +
+    "spectator.",
+  [LOBBY_ERRORS.SPECTATORS_FULL]:
+    `This room already has ${MAX_SPECTATORS} spectators.`,
   [LOBBY_ERRORS.SERVER_UNREACHABLE]:
     "Can't reach the server. Check your Wi-Fi and try again.",
   [GAME_ERRORS.NOT_HOST]: "Only the host can do that.",

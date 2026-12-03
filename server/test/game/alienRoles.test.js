@@ -112,7 +112,7 @@ function noticeKinds(game, playerId) {
 function roomFor(game) {
   return {
     hostId: game.order[0],
-    players: game.order.map((id) => ({
+    members: game.order.map((id) => ({
       id,
       name: `Name ${id}`,
       connected: true,

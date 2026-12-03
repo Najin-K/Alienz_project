@@ -1,5 +1,6 @@
 /**
- * @file Home screen: enter a name, then create a room or join one by code.
+ * @file Home screen: enter a name, then create a room or join one by code,
+ * as a player or a spectator. Spectators can join a game in progress.
  *  
  * @version 1.0
  */
@@ -19,8 +20,8 @@ import { errorMessage } from '../errorMessages.js';
  * @param {object} props Props from useLobby.
  * @param {(name: string) => Promise<object>} props.createRoom Creates a
  *   room.
- * @param {(code: string, name: string) => Promise<object>} props.joinRoom
- *   Joins a room.
+ * @param {(code: string, name: string, spectate?: boolean) =>
+ *   Promise<object>} props.joinRoom Joins a room.
  * @param {string|null} props.sessionError Why the last session ended.
  * @returns {import('react').ReactElement} The screen.
  */
@@ -98,6 +99,16 @@ export default function HomeScreen({ createRoom, joinRoom, sessionError }) {
       >
         Join room
       </button>
+
+      <button
+        type="button"
+        className="button button-ghost"
+        disabled={!canJoin}
+        onClick={() => submit(() => joinRoom(roomCode, name, true))}
+      >
+        Watch as spectator
+      </button>
+
 
       {message && (
         <p className="message message-error" role="alert">{message}</p>

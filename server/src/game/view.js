@@ -65,7 +65,7 @@ function remaining(deadline, now) {
  * Builds one player's view of the game.
  *
  * @param {import('./engine.js').Game} game The game.
- * @param {{ hostId: string, players: { id: string, name: string,
+ * @param {{ hostId: string, members: { id: string, name: string,
  *   connected: boolean, isBot?: boolean }[] }} room Room the game is in,
  *   for names and connection status.
  * @param {string} playerId The viewer.
@@ -78,7 +78,7 @@ export function getPlayerView(game, room, playerId, now) {
     return null;
   }
   const self = game.players[playerId];
-  const lobbyPlayer = (id) => room.players.find((player) => player.id === id);
+  const lobbyPlayer = (id) => room.members.find((player) => player.id === id);
   // Names from the start of the game, so a removed player's still shows.
   const nameOf = (id) => game.names?.[id] ?? lobbyPlayer(id)?.name ?? "";
   const isHost = room.hostId === playerId;

@@ -1,6 +1,6 @@
 /**
  * @file Room lifecycle: removes rooms nobody is using. A room with no
- * players is deleted at once. A room whose players are all disconnected
+ * members is deleted at once. A room whose members are all disconnected
  * gets a grace timer, so someone who just locked their phone can come back;
  * if nobody does, the room is deleted. No socket code lives here.
  *
@@ -19,7 +19,7 @@ const REASON_LAST_PLAYER_LEFT = "last player left";
  *   room. Dev-only bots never keep a room alive.
  */
 function people(room) {
-  return room.players.filter((player) => !player.isBot);
+  return room.members.filter((player) => !player.isBot);
 }
 
 /**

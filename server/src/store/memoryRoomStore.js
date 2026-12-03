@@ -32,14 +32,14 @@ export function createMemoryRoomStore() {
   const sessions = new Map();
 
   /**
-   * Finds a player inside a stored room.
+   * Finds a member inside a stored room.
    *
    * @param {Room} room Stored room.
    * @param {string} playerId Player id.
    * @returns {import('./roomStore.js').Player|undefined} The player.
    */
   function findPlayer(room, playerId) {
-    return room.players.find((player) => player.id === playerId);
+    return room.members.find((player) => player.id === playerId);
   }
 
   return {
@@ -49,7 +49,7 @@ export function createMemoryRoomStore() {
       }
       const stored = structuredClone(room);
       rooms.set(stored.code, stored);
-      for (const player of stored.players) {
+      for (const player of stored.members) {
         sessions.set(player.sessionToken, {
           roomCode: stored.code,
           playerId: player.id,
@@ -67,7 +67,7 @@ export function createMemoryRoomStore() {
       if (!room) {
         return false;
       }
-      for (const player of room.players) {
+      for (const player of room.members) {
         sessions.delete(player.sessionToken);
       }
       rooms.delete(code);
@@ -79,7 +79,7 @@ export function createMemoryRoomStore() {
       if (!room) {
         return null;
       }
-      room.players.push(structuredClone(player));
+      room.members.push(structuredClone(player));
       sessions.set(player.sessionToken, {
         roomCode: code,
         playerId: player.id,
@@ -93,7 +93,7 @@ export function createMemoryRoomStore() {
       if (!player) {
         return null;
       }
-      room.players = room.players.filter((entry) => entry.id !== playerId);
+      room.members = room.members.filter((entry) => entry.id !== playerId);
       sessions.delete(player.sessionToken);
       return copyOrNull(room);
     },
@@ -118,7 +118,27 @@ export function createMemoryRoomStore() {
       return copyOrNull(room);
     },
 
+    async setRoleSetup(code, roleSetup) {
+      const room = rooms.get(code);
+      if (!room) {
+        return null;
+      }
+      room.roleSetup = structuredClone(roleSetup);
+      return copyOrNull(room);
+    },
+
+    async setSpectator(code, playerId, spectator) {
+      const room = rooms.get(code);
+      const player = room && findPlayer(room, playerId);
+      if (!player) {
+        return null;
+      }
+      player.spectator = spectator;
+      return copyOrNull(room);
+    },
+
     async saveGame(code, game) {
+
       const room = rooms.get(code);
       if (!room) {
         return null;

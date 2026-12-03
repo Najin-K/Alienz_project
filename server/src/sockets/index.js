@@ -1,13 +1,13 @@
 /**
  * @file Wires every socket event handler onto new connections.
- * 
+ *
  * @version 1.0
  */
 
-import { SOCKET_IO_EVENTS } from '../../../shared/events.js';
-import { registerDevHandlers } from './devHandlers.js';
-import { registerGameHandlers } from './gameHandlers.js';
-import { registerLobbyHandlers } from './lobbyHandlers.js';
+import { SOCKET_IO_EVENTS } from "../../../shared/events.js";
+import { registerDevHandlers } from "./devHandlers.js";
+import { registerGameHandlers } from "./gameHandlers.js";
+import { registerLobbyHandlers } from "./lobbyHandlers.js";
 
 /**
  * Registers handlers for every socket that connects.

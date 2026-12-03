@@ -1,7 +1,8 @@
 /**
  * @file App root. Picks the screen from state, no router: Home when not in
  * a room, the game phase's screen when the server has sent a game view
- * (or the host's Players page, when open), otherwise the Lobby. In dev
+ * (or the host's Players page, when open; or the Spectator screen when
+ * the view is a spectator's), otherwise the Lobby. In dev
  * builds, ?screen=<id> previews the screens that need no game data (see
  * screens/index.js).
  *  
@@ -53,7 +54,11 @@ function pickScreen(status, view, showPlayers) {
   if (!view) {
     return SCREEN.LOBBY;
   }
-  return showPlayers ? SCREEN.PLAYERS : PHASE_SCREENS[view.phase];
+  // The host's Players page, also when the host is watching.
+  if (showPlayers) {
+    return SCREEN.PLAYERS;
+  }
+  return view.spectator ? SCREEN.SPECTATOR : PHASE_SCREENS[view.phase];
 }
 
 /** @returns {import('react').ReactElement} The app. */

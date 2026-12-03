@@ -6,14 +6,14 @@
  *
  * Work for one room runs one task at a time, so a timer and a request can
  * never interleave on the same game.
- * 
+ *
  * @version 1.0
  */
 
-import { randomUUID } from 'node:crypto';
-import { SERVER_EVENTS } from '../../../shared/events.js';
-import { GAME_ERRORS, PHASES } from '../../../shared/game.js';
-import { LOBBY_ERRORS } from '../../../shared/lobby.js';
+import { randomUUID } from "node:crypto";
+import { SERVER_EVENTS } from "../../../shared/events.js";
+import { DEPARTURE_KINDS, GAME_ERRORS, PHASES } from "../../../shared/game.js";
+import { LOBBY_ERRORS } from "../../../shared/lobby.js";
 import {
   advance,
   castVote,
@@ -23,11 +23,13 @@ import {
   setOffline,
   skipPhase,
   submitNightAction,
-} from '../game/engine.js';
-import { DEFAULT_PHASE_SECONDS } from '../game/phases.js';
-import { cryptoRandom } from '../game/random.js';
-import { checkStart } from '../game/setup.js';
-import { getPlayerView } from '../game/view.js';
+} from "../game/engine.js";
+import { DEFAULT_PHASE_SECONDS } from "../game/phases.js";
+import { cryptoRandom } from "../game/random.js";
+import { removePlayer } from "../game/removal.js";
+import { checkStart } from "../game/setup.js";
+import { getSpectatorView } from "../game/spectatorView.js";
+import { getPlayerView } from "../game/view.js";
 
 /** @typedef {import('../store/roomStore.js').Room} Room */
 
@@ -47,9 +49,25 @@ function fail(error) {
  */
 function offlineIdsOf(room, game) {
   return game.order.filter((id) => {
-    const player = room.players.find((entry) => entry.id === id);
+    const player = room.members.find((entry) => entry.id === id);
     return Boolean(player) && !player.connected && !player.isBot;
   });
+}
+
+/**
+ * @param {Room} room Room.
+ * @returns {object[]} Room members who play: everyone but spectators.
+ */
+function playersOf(room) {
+  return room.members.filter((player) => !player.spectator);
+}
+
+/**
+ * @param {object|null} game A game, or null.
+ * @returns {boolean} True while the game is being played (not over).
+ */
+function isRunning(game) {
+  return Boolean(game) && game.phase !== PHASES.OVER;
 }
 
 /**
@@ -65,6 +83,9 @@ function offlineIdsOf(room, game) {
  * @param {() => number} [options.clock] Current time (epoch ms).
  * @param {((game: object, room: Room, now: number) => object)|null}
  *   [options.autoPlay] Dev only: lets bot players act after each change.
+ * @param {(room: Room) => void} [options.onGameEnded] Called when a game
+ *   stops running (Game Over, or ended by the dev tools), so the lobby
+ *   can be sent again to players waiting there.
  * @returns {object} Runner operations.
  */
 export function createGameRunner({
@@ -74,6 +95,7 @@ export function createGameRunner({
   phaseSeconds = DEFAULT_PHASE_SECONDS,
   clock = Date.now,
   autoPlay = null,
+  onGameEnded = () => {},
 }) {
   /** @type {Map<string, ReturnType<typeof setTimeout>>} */
   const timers = new Map();
@@ -91,7 +113,10 @@ export function createGameRunner({
   function serialize(code, task) {
     const previous = queues.get(code) ?? Promise.resolve();
     const current = previous.then(task, task);
-    const settled = current.then(() => {}, () => {});
+    const settled = current.then(
+      () => {},
+      () => {},
+    );
     queues.set(code, settled);
     settled.then(() => {
       if (queues.get(code) === settled) {
@@ -102,25 +127,30 @@ export function createGameRunner({
   }
 
   /**
-   * Sends one player their view (null when there is no game).
+   * Sends one room member their view: null when there is no game, the
+   * spectator view for a spectator who isn't in the game, otherwise their
+   * own player view (null when they were kicked or left).
    *
    * @param {Room} room Room.
    * @param {string} playerId Player id.
    */
   function sendView(room, playerId) {
-    const player = room.players.find((entry) => entry.id === playerId);
+    const player = room.members.find((entry) => entry.id === playerId);
     if (!player?.socketId || player.isBot) {
       return;
     }
-    const view = room.game
-      ? getPlayerView(room.game, room, playerId, clock())
-      : null;
+    let view = null;
+    if (room.game && player.spectator && !room.game.players[playerId]) {
+      view = getSpectatorView(room.game, room, playerId, clock());
+    } else if (room.game) {
+      view = getPlayerView(room.game, room, playerId, clock());
+    }
     io.to(player.socketId).emit(SERVER_EVENTS.GAME_VIEW, view);
   }
 
-  /** @param {Room} room Room whose players should get fresh views. */
+  /** @param {Room} room Room whose members should get fresh views. */
   function broadcastViews(room) {
-    for (const player of room.players) {
+    for (const player of room.members) {
       sendView(room, player.id);
     }
   }
@@ -138,11 +168,14 @@ export function createGameRunner({
     if (due === null) {
       return;
     }
-    const timer = setTimeout(() => {
-      tick(room.code).catch((error) => {
-        console.error(`[game] timer for ${room.code} failed:`, error);
-      });
-    }, Math.max(0, due - clock()));
+    const timer = setTimeout(
+      () => {
+        tick(room.code).catch((error) => {
+          console.error(`[game] timer for ${room.code} failed:`, error);
+        });
+      },
+      Math.max(0, due - clock()),
+    );
     timers.set(room.code, timer);
   }
 
@@ -156,14 +189,17 @@ export function createGameRunner({
    * @returns {Promise<Room|null>} The saved room.
    */
   async function commit(room, game) {
-    const synced = game ? setOffline(game, offlineIdsOf(room, game), clock())
+    const synced = game
+      ? setOffline(game, offlineIdsOf(room, game), clock())
       : null;
-    const next = synced && autoPlay ? autoPlay(synced, room, clock())
-      : synced;
+    const next = synced && autoPlay ? autoPlay(synced, room, clock()) : synced;
     const saved = await store.saveGame(room.code, next);
     if (saved) {
       broadcastViews(saved);
       schedule(saved);
+      if (isRunning(room.game) && !isRunning(saved.game)) {
+        onGameEnded(saved);
+      }
     } else {
       clearTimer(room.code);
     }
@@ -238,7 +274,7 @@ export function createGameRunner({
   }
 
   /**
-   * Starts a game. Host only; checks the lobby size.
+   * Starts a game. Host only; checks lobby size and role setup.
    *
    * @param {{ roomCode: string, playerId: string }} request Request.
    * @returns {Promise<object>} { ok, room }.
@@ -255,7 +291,9 @@ export function createGameRunner({
       if (room.game) {
         return fail(GAME_ERRORS.ALREADY_IN_GAME);
       }
-      const error = checkStart(room.players.length);
+      // Spectators are never dealt in and don't count toward 5 to 20.
+      const players = playersOf(room);
+      const error = checkStart(players.length, room.roleSetup);
       if (error) {
         return fail(error);
       }
@@ -263,17 +301,17 @@ export function createGameRunner({
       // disconnects, and joining"); commit marks them disconnected.
       const game = createGame({
         id: randomUUID(),
-        playerIds: room.players.map((player) => player.id),
+        playerIds: players.map((player) => player.id),
+        roleSetup: room.roleSetup,
         random,
         now: clock(),
         phaseSeconds,
-        names: Object.fromEntries(room.players
-          .map((player) => [player.id, player.name])),
+        names: Object.fromEntries(
+          players.map((player) => [player.id, player.name]),
+        ),
       });
       const saved = await commit(room, game);
-      return saved ? { ok: true, room: saved } : fail(
-        LOBBY_ERRORS.NOT_IN_ROOM,
-      );
+      return saved ? { ok: true, room: saved } : fail(LOBBY_ERRORS.NOT_IN_ROOM);
     });
   }
 
@@ -283,7 +321,8 @@ export function createGameRunner({
    */
   function nightAction({ roomCode, playerId, action }) {
     return applyToGame(roomCode, (room) =>
-      submitNightAction(room.game, playerId, action));
+      submitNightAction(room.game, playerId, action),
+    );
   }
 
   /**
@@ -292,7 +331,8 @@ export function createGameRunner({
    */
   function vote({ roomCode, playerId, ballot }) {
     return applyToGame(roomCode, (room) =>
-      castVote(room.game, playerId, ballot, clock()));
+      castVote(room.game, playerId, ballot, clock()),
+    );
   }
 
   /**
@@ -301,25 +341,67 @@ export function createGameRunner({
    * @param {{ roomCode: string, playerId: string }} request Request.
    */
   function hostCloseVote({ roomCode, playerId }) {
-    return applyToGame(roomCode, (room) => (room.hostId === playerId
-      ? closeVote(room.game, clock())
-      : { error: GAME_ERRORS.NOT_HOST }));
+    return applyToGame(roomCode, (room) =>
+      room.hostId === playerId
+        ? closeVote(room.game, clock())
+        : { error: GAME_ERRORS.NOT_HOST },
+    );
   }
 
   /**
-   * Skips the current Night, Dawn, or Day. Host only.
+   * Dev only: the host ends the current phase at once, as if its timer had
+   * run out (see skipPhase). Only the dev socket handlers call this.
    *
    * @param {{ roomCode: string, playerId: string }} request Request.
    */
   function hostSkipPhase({ roomCode, playerId }) {
-    return applyToGame(roomCode, (room) => (room.hostId === playerId
-      ? skipPhase(room.game, clock())
-      : { error: GAME_ERRORS.NOT_HOST }));
+    return applyToGame(roomCode, (room) =>
+      room.hostId === playerId
+        ? skipPhase(room.game, clock())
+        : { error: GAME_ERRORS.NOT_HOST },
+    );
+  }
+
+  /**
+   * The host kicks another player out of the game in progress ("Lobby,
+   * disconnects, and joining"). They stay in the room and wait in the
+   * lobby for the next game.
+   *
+   * @param {{ roomCode: string, playerId: string, targetId: string }}
+   *   request Request; playerId is the host.
+   * @returns {Promise<object>} { ok } or { ok: false, error }.
+   */
+  function kickPlayer({ roomCode, playerId, targetId }) {
+    return applyToGame(roomCode, (room) => {
+      if (room.hostId !== playerId) {
+        return { error: GAME_ERRORS.NOT_HOST };
+      }
+      if (targetId === playerId) {
+        return { error: GAME_ERRORS.CANNOT_KICK_SELF };
+      }
+      return removePlayer(room.game, targetId, DEPARTURE_KINDS.KICKED, clock());
+    });
+  }
+
+  /**
+   * A player other than the host leaves the game in progress; it works
+   * like a kick ("Lobby, disconnects, and joining").
+   *
+   * @param {{ roomCode: string, playerId: string }} request Request.
+   * @returns {Promise<object>} { ok } or { ok: false, error }.
+   */
+  function leaveGame({ roomCode, playerId }) {
+    return applyToGame(roomCode, (room) =>
+      room.hostId === playerId
+        ? { error: GAME_ERRORS.HOST_CANNOT_LEAVE }
+        : removePlayer(room.game, playerId, DEPARTURE_KINDS.LEFT, clock()),
+    );
   }
 
   /**
    * Play Again: after Game Over, the host returns everyone to the lobby
-   * in the same room, keeping the players.
+   * in the same room, keeping the players and the role setup. Players who
+   * were kicked or left are in the room too, so they play the next game.
    *
    * @param {{ roomCode: string, playerId: string }} request Request.
    * @returns {Promise<object>} { ok, room }.
@@ -364,6 +446,8 @@ export function createGameRunner({
     vote,
     hostCloseVote,
     hostSkipPhase,
+    kickPlayer,
+    leaveGame,
     playAgain,
     endGame,
     syncPresence,

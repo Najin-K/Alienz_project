@@ -6,10 +6,10 @@
  */
 
 const DEFAULTS = Object.freeze({
-  NODE_ENV: 'development',
-  HOST: '0.0.0.0',
+  NODE_ENV: "development",
+  HOST: "0.0.0.0",
   PORT: 3000,
-  CLIENT_ORIGIN: 'http://localhost:5173',
+  CLIENT_ORIGIN: "http://localhost:5173",
   /**
    * How long a room with players but nobody connected is kept before it is
    * deleted. Long enough for a whole table to lock their phones through a
@@ -28,9 +28,9 @@ const MS_PER_SECOND = 1000;
 const MIN_DEV_PHASE_SECONDS = 1;
 const MAX_DEV_PHASE_SECONDS = 3600;
 const WHOLE_NUMBER = /^\d+$/;
-const LIST_SEPARATOR = ',';
-const PRODUCTION = 'production';
-const DEVELOPMENT = 'development';
+const LIST_SEPARATOR = ",";
+const PRODUCTION = "production";
+const DEVELOPMENT = "development";
 
 /**
  * Reads a whole number from an env var.
@@ -44,14 +44,14 @@ const DEVELOPMENT = 'development';
  * @throws {Error} When the var is set to something out of range.
  */
 function readInteger(name, value, fallback, min, max) {
-  if (value === undefined || value.trim() === '') {
+  if (value === undefined || value.trim() === "") {
     return fallback;
   }
   const number = Number(value.trim());
   if (!WHOLE_NUMBER.test(value.trim()) || number < min || number > max) {
     throw new Error(
-      `${name} must be a whole number from ${min} to ${max}, `
-      + `got "${value}".`,
+      `${name} must be a whole number from ${min} to ${max}, ` +
+        `got "${value}".`,
     );
   }
   return number;
@@ -89,29 +89,25 @@ export const config = Object.freeze({
    */
   devPhaseSeconds: devTools
     ? readInteger(
-      'DEV_PHASE_SECONDS',
-      env.DEV_PHASE_SECONDS,
-      null,
-      MIN_DEV_PHASE_SECONDS,
-      MAX_DEV_PHASE_SECONDS,
-    )
+        "DEV_PHASE_SECONDS",
+        env.DEV_PHASE_SECONDS,
+        null,
+        MIN_DEV_PHASE_SECONDS,
+        MAX_DEV_PHASE_SECONDS,
+      )
     : null,
   host: env.HOST || DEFAULTS.HOST,
-  port: readInteger(
-    'PORT',
-    env.PORT,
-    DEFAULTS.PORT,
-    MIN_PORT,
-    MAX_PORT,
-  ),
+  port: readInteger("PORT", env.PORT, DEFAULTS.PORT, MIN_PORT, MAX_PORT),
   clientOrigins: Object.freeze(
     readList(env.CLIENT_ORIGIN || DEFAULTS.CLIENT_ORIGIN),
   ),
-  roomCleanupGraceMs: MS_PER_SECOND * readInteger(
-    'ROOM_CLEANUP_GRACE_SECONDS',
-    env.ROOM_CLEANUP_GRACE_SECONDS,
-    DEFAULTS.ROOM_CLEANUP_GRACE_SECONDS,
-    MIN_GRACE_SECONDS,
-    MAX_GRACE_SECONDS,
-  ),
+  roomCleanupGraceMs:
+    MS_PER_SECOND *
+    readInteger(
+      "ROOM_CLEANUP_GRACE_SECONDS",
+      env.ROOM_CLEANUP_GRACE_SECONDS,
+      DEFAULTS.ROOM_CLEANUP_GRACE_SECONDS,
+      MIN_GRACE_SECONDS,
+      MAX_GRACE_SECONDS,
+    ),
 });

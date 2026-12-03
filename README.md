@@ -3,38 +3,61 @@
 A mobile-first, browser-based social deduction game. Players join a room
 from their phones and play together in the same physical space.
 
-**Status:** Demo 1, the core game from lobby to win screen with the three
-basic roles. The team's rulebook is the source of truth for every rule.
+**Status:** gameplay is complete (Milestone 5 of 5). The rulebook (in the
+separate context folder) is the source of truth for every rule.
 
-- **Roles:** one random player starts as the Head Alien; everyone else is
-  a Civilian. Each human the Head abducts becomes a Regular Alien. Only
-  the Head knows who the aliens are; Regular Aliens don't know the Head or
-  each other.
-- **Lobby:** create a room or join one with its 4-letter code. The host
-  starts the game once 5 to 20 players are in.
-- **Rounds** run Night → Dawn → Day → Vote on the rulebook timers (45 s,
-  15 s, and 180 s; the vote has no timer).
-- **Night:** on abduction nights the Head may abduct or skip (every other
-  night at 5 to 6 players, starting with Night 1; one player per night at
-  7 to 15; two at 16 to 20). Everyone else gets a "pick a player" button
-  that looks the same and does nothing, so screens give nothing away.
-- **Dawn:** each player reads their own news in private; an abducted
-  player learns they are now a Regular Alien.
-- **Vote:** everyone picks a name or Abstain. A name needs more than half
-  of all players. On the Head, humans win; on anyone else, the app says
-  they are not the Head Alien and they keep playing (nobody is
-  eliminated). The vote closes 5 seconds after every connected player has
-  voted, or when the host closes it.
-- **Winning:** humans win when a vote catches the Head. After each vote,
-  aliens win if they are the majority of all players, or if the round
-  limit is reached with the Head still free.
-- **Game Over** shows who won and why; the Head is named only when caught.
-  The host's **Play again** brings everyone back to the lobby with the
-  same room code.
-- Your role is on every game screen behind a tap-to-reveal card, so
-  people nearby can't glance at it.
+Every v1 role is playable: the Head Alien, the alien roles the Head hands
+out (Regular Alien, Jammer, Hypnotist, Incubator, Hive Mind), and the human
+roles (Civilian, Tinfoil Hatter, Conspiracy Theorist, Doctor, Twins,
+Hunter, Radio Operator). The host picks roles in the lobby (or taps
+"Use recommended roles"), then starts at 5 to 20 players.
+
+- Rounds run Night → Dawn → Day → Vote on the rulebook timers.
+- Night actions resolve in the rulebook's order: Jammer, Tinfoil Hatter,
+  Hunter, Head abduction, Incubator, Hypnotist, Conspiracy Theorist,
+  Doctor, eggs hatching, then Dawn (private notices, Hive Mind message,
+  Radio Operator static). An action chosen at night still happens even if
+  its player was abducted earlier that night.
+- Anyone without a night action gets the fake "pick a player" button.
+- Voting: more than half of all players on one name catches the Head or
+  clears an innocent player. After each vote, aliens win with a majority
+  or when the round limit ends with the Head free. The Hunter's trap ends
+  the game the moment it fires.
+- Game Over shows who won and why; the Head is named only when caught by
+  a vote or the trap.
 - Disconnects never pause the game. A player whose phone drops still
-  counts as a player and gets their seat back when they return.
+  counts as a player and gets their seat back when they return; a night
+  action they chose still happens, and the vote's 5-second lock-in starts
+  once every connected player has voted (a missing ballot counts for no
+  one).
+- The host's **Players** page (any time during a game) lists everyone as
+  Online or Reconnecting and can kick any other player after a second
+  tap. Other players can **Leave game**, which works the same way.
+  Everyone is told who was kicked or left. The game rebalances at once:
+  their pending actions and ballots are cleared, the vote threshold and
+  alien majority count only the players left, and the win check runs
+  right away. Kicking the Head ends the game: nobody wins, and every
+  remaining role is shown.
+- Kicked players wait in the room's lobby. **Play again** (host, after
+  Game Over) brings everyone back to the lobby with the same room code,
+  kicked players included, and starts fresh.
+- **Sound:** background music loops, and a chime plays whenever the phase
+  changes (each Night, Dawn, Day, Vote, and Game Over). The Sound button
+  in every screen's header opens a panel with an on/off button and a
+  volume slider each for the music and the sound effects; each phone
+  remembers its settings. See [Sound](#sound).
+- **Spectators:** anyone can watch instead of play. Tap **Watch as
+  spectator** on the Home screen (this also works while a game is
+  running), or switch in the lobby. The host can watch too: they aren't
+  dealt in but keep every host control on the spectator screen (Start,
+  the **Players** page and kicks, Close vote, Play again, and the dev
+  skip). Spectators are never dealt in and don't count toward the 5 to
+  20 players; a room holds up to 10 (`MAX_SPECTATORS` in
+  `shared/lobby.js`). Their screen shows everything: every player's role
+  and team, night choices as they're made, what each action did in
+  resolution order (the night log), every player's private Dawn news,
+  and every ballot, round by round. Players who were kicked or left
+  don't become spectators; they wait in the lobby as before.
 
 ## Stack
 
@@ -51,14 +74,15 @@ basic roles. The team's rulebook is the source of truth for every rule.
 .
 ├── .env.example        # every setting, with defaults
 ├── docker-compose.yml
-├── shared/             # event names, phases, error codes, role text
-│                       #   (used by both sides)
+├── shared/             # event names, phases, error codes, role text and
+│                       #   night order for the Roles sheet (both sides)
 ├── server/
 │   ├── src/
 │   │   ├── index.js    # Express + Socket.IO entry point
 │   │   ├── config.js   # reads env vars
 │   │   ├── game/       # pure game rules: constants, roles, setup,
-│   │   │               #   engine, getPlayerView (no I/O, no timers)
+│   │   │               #   engine, getPlayerView, getSpectatorView and
+│   │   │               #   the night log (no I/O, no timers)
 │   │   ├── runner/     # gameRunner: timers, saving, per-player views
 │   │   ├── lobby/      # create, join, leave, resume, room cleanup
 │   │   ├── store/      # room storage contract + in-memory version
@@ -68,10 +92,28 @@ basic roles. The team's rulebook is the source of truth for every rule.
 └── client/
     ├── nginx.conf.template   # Docker: serves the build, proxies the API
     └── src/
-        ├── hooks/      # useSocket (connection), useLobby, useGame
-        ├── screens/    # Home, Lobby, Night, Dawn, Day, Vote, GameOver
-        ├── components/ # RoleCard, PlayerPicker, Countdown…
+        ├── assets/audio/ # background music and the phase-change chime
+        ├── hooks/      # useSocket (connection), useLobby, useGame,
+        │               #   useSound (music, chime, sound settings)
+        ├── screens/    # Home, Lobby, Night, Dawn, Day, Vote, GameOver,
+        │               #   Players (the host's kick page), Spectator
+        ├── components/ # RoleCard, RolePicker, RolesModal, Countdown…
         └── styles/     # design tokens + global styles
+```
+
+## Architecture diagrams
+
+`docs/architecture.md` holds the system, round, phase, and module diagrams
+in Mermaid. VS Code previews them with the recommended
+`bierner.markdown-mermaid` extension (Ctrl+Shift+V). Each diagram is also in
+`docs/diagrams/` as a `.mmd` file with SVG and PNG exports; edit both copies
+together. To export one diagram again (Node 22.13+, nothing is added to
+`package.json`; replace `system` with `round-sequence`, `phases`, or
+`modules`):
+
+```bash
+npx -y -p @mermaid-js/mermaid-cli@12.0.0 mmdc -i docs/diagrams/system.mmd -o docs/diagrams/system.svg
+npx -y -p @mermaid-js/mermaid-cli@12.0.0 mmdc -i docs/diagrams/system.mmd -o docs/diagrams/system.png -b white -s 2
 ```
 
 ## Requirements
@@ -126,12 +168,18 @@ explicitly; it is in `.env.example`), the server turns on dev tools and
 the client shows a dashed "Dev tools" panel:
 
 - **Add bots up to the minimum** (lobby): fills the room to 5 players.
-  Bots act on their own: at Night they pick the first player listed (a
-  bot Head abducts the first human); at Vote they abstain until the host
-  votes, then copy the host's vote, so you can steer a result.
+  Bots act on their own: at Night they pick the first choice(s) listed
+  (a bot Head abducts the first human as a Regular Alien; a bot Hunter
+  never sets the trap); at Vote they abstain until the host votes, then
+  copy the host's vote, so you can steer a result. A host who watches
+  can't vote, so the bots abstain; close the vote or skip instead.
 - **Show all roles** (in game): lists everyone's role.
-- **Skip discussion** (host only, during the Day): tap it, then tap
-  again to confirm, and the Vote starts at once. Not a rulebook rule.
+- **Skip to Dawn / Skip to Day / Skip to Vote / Close the vote** (host
+  only, one button that names the current phase's skip): tap it, then
+  tap again to confirm, and the phase ends at once, as if its timer ran
+  out. A skipped Night still resolves every action already chosen (a
+  night action not yet chosen does nothing); the Vote closes with
+  missing ballots as Abstain. Not a rulebook rule.
 - **End game** (in game): returns everyone to the lobby.
 
 Set `DEV_PHASE_SECONDS=5` in `.env` to make Night, Dawn, and Day last 5
@@ -139,8 +187,8 @@ seconds each instead of 45 / 15 / 180. Production (`NODE_ENV=production`,
 as in Docker) never registers the dev tools, and production builds of the
 client don't contain the panel.
 
-In dev you can also preview the screens that need no game data with
-`?screen=home` or `?screen=lobby`.
+In dev you can also preview screens that need no game data with
+`?screen=home`, `?screen=lobby`, or `?screen=gameOver`.
 
 ## Docker
 
@@ -190,6 +238,33 @@ in the browser's localStorage.
 
 Keep your screen on during a game.
 
+## Sound
+
+- Browsers only allow sound after a tap, so the music starts with your
+  first tap (for example **Create room** or **Join room**). After a refresh,
+  tap anywhere to bring the sound back.
+- The chime plays only while Alienz is open on screen; it can't wake a
+  locked phone. The music pauses when the app goes to the background or
+  the phone locks, and picks up again when you come back.
+- The music loops with a fade: it fades out over its last 4 seconds and
+  back in over its first 2, so the restart doesn't jump. It also fades in
+  over 1 second whenever it starts or picks up again.
+- The **Sound** button (a speaker, crossed out when both sounds are off)
+  is in every screen's header, including Home. Its panel has an on/off
+  button and a volume slider for the music and for sound effects; letting
+  go of the sound effects slider plays the chime so you can hear the
+  level. Settings are saved in the browser's localStorage.
+- Sound goes through the Web Audio API, so the sliders also work on
+  iPhones (Safari ignores a page's volume setting on plain audio). An
+  iPhone may stay silent while its ring/silent switch is set to silent;
+  not yet tested on a real iPhone.
+- Files: `client/src/assets/audio/bgm.mp3` (music) and `phase-change.mp3`
+  (chime). Replace a file under the same name to change the sound. The
+  number of chimes, the default volumes, and the music's fade lengths
+  are constants at the top of `client/src/hooks/useSound.js`.
+- Music: a 4-minute excerpt of "THEREMIN SPACE Vol. 1" by Cocktail Notes
+  (YouTube). Check its licence before making the repo or a build public.
+
 ## Configuration
 
 All settings come from environment variables; see `.env.example`.
@@ -215,23 +290,34 @@ error codes are in `shared/lobby.js` and `shared/game.js`.
 | Event            | Direction          | Payload                            |
 |------------------|--------------------|------------------------------------|
 | `room:create`    | client -> server   | `{ name }`                         |
-| `room:join`      | client -> server   | `{ roomCode, name }`               |
+| `room:join`      | client -> server   | `{ roomCode, name, spectate? }` (`spectate: true` also works mid-game) |
+| `room:spectate`  | client -> server   | `{ spectate }` (lobby only; the host too) |
 | `room:leave`     | client -> server   | `{}`                               |
 | `session:resume` | client -> server   | `{ sessionToken }`                 |
+| `roles:set`      | host -> server     | `{ roles: { [roleId]: copies } }`  |
 | `game:start`     | host -> server     | `{}`                               |
-| `night:action`   | client -> server   | `{ kind, targetIds }` (`[]` = skip) |
+| `night:action`   | client -> server   | `{ kind, targetIds }` (`[]` = skip); Head adds `roleIds`, Hive Mind sends `text`, Hunter sends `set` |
 | `vote:cast`      | client -> server   | `{ targetId }` or `{ abstain: true }` |
 | `vote:close`     | host -> server     | `{}`                               |
 | `game:playAgain` | host -> server     | `{}` (after Game Over)             |
-| `lobby:update`   | server -> room     | public lobby (players, start check) |
-| `game:view`      | server -> 1 player | that player's view, or `null`      |
-| `dev:*`          | dev only           | `addBots`, `revealAll`, `endGame`, `skipDay` (host, Day) |
+| `game:kick`      | host -> server     | `{ playerId }` (during a game, not yourself) |
+| `game:leave`     | client -> server   | `{}` (during a game; not the host) |
+| `lobby:update`   | server -> room     | public lobby (`members`, roles, start check) |
+| `game:view`      | server -> 1 player | that player's view, a spectator's view, or `null` |
+| `dev:*`          | dev only           | `addBots`, `revealAll`, `endGame`, `skipPhase` (host, any phase but Game Over) |
 
 Session tokens are only ever sent to the player they belong to. Lobby
-updates carry each player's id, name, host flag, and connection status.
+updates carry `members`, everyone in the room (players and spectators),
+with each one's id, name, host flag, spectator flag, and connection
+status. On the server, the room keeps the same list as `room.members`;
+`game.players` holds only the players dealt into the game.
 During a game, each player gets their own `game:view`, built by
 `getPlayerView` in `server/src/game/view.js`; raw game state is never
-sent, and nobody receives another player's role, night action, or ballot.
+sent, and no player receives another player's role, night action, or
+ballot. Spectators (room members who aren't in the game) get
+`getSpectatorView` from `server/src/game/spectatorView.js` instead, which
+shows everything; the runner sends it only to their sockets.
+
 
 ## Notes
 
@@ -251,12 +337,19 @@ sent, and nobody receives another player's role, night action, or ballot.
   - In dev, the server logs `[rooms]` lines for create, cleanup timer
     start/cancel, and delete. To watch it quickly, set
     `ROOM_CLEANUP_GRACE_SECONDS=10` in `.env`.
-- If the host leaves the room (from the lobby or after Game Over), the
-  player who joined earliest becomes host.
+- If the host leaves the room (from the lobby, after Game Over, or while
+  watching a game), the player who joined earliest becomes host; a
+  spectator takes over only when no players are left, and keeps
+  watching. A host who plays can't leave a game in progress and is never
+  replaced during one; while the host is offline, nobody can kick or
+  press Play again.
 - Names must be unique within a room (ignoring case).
-- Nobody can join or leave a room while its game is running. Closing the
-  tab doesn't leave: reopening it returns you to your seat.
+- Nobody can join a room while its game is running. A player in the game
+  uses **Leave game** first; players waiting in the lobby (kicked or left)
+  can leave the room at any time. Closing the tab doesn't leave: reopening
+  it returns you to your seat.
 - After Game Over, players can leave and new players can join; the host's
-  **Play again** returns everyone to the lobby in the same room. All
-  per-game state (roles, votes, rounds, notices) is cleared, and Start
-  checks for 5 to 20 players again.
+  **Play again** returns everyone to the lobby in the same room, keeping
+  the players and the role setup. All per-game state (roles, eggs, traps,
+  votes, rounds, notices) is cleared, and Start checks for 5 to 20
+  players again.
