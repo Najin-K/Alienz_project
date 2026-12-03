@@ -29,8 +29,6 @@ const MESSAGES = Object.freeze({
     "spectator.",
   [LOBBY_ERRORS.SPECTATORS_FULL]:
     `This room already has ${MAX_SPECTATORS} spectators.`,
-
-  [LOBBY_ERRORS.HOST_CANNOT_SPECTATE]: "The host plays in every game.",
   [LOBBY_ERRORS.SERVER_UNREACHABLE]:
     "Can't reach the server. Check your Wi-Fi and try again.",
   [GAME_ERRORS.NOT_HOST]: "Only the host can do that.",

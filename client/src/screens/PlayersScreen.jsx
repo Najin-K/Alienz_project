@@ -77,7 +77,9 @@ export default function PlayersScreen({
       />
       <Announcements items={view.announcements} />
       <ul className="player-list">
-        {view.players.map((player) => (
+        {/* A watching host's view also lists players who left. */}
+        {view.players.filter((player) => player.inGame !== false)
+          .map((player) => (
           <li
             key={player.id}
             className={player.connected ? 'player-row kick-row'

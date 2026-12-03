@@ -61,7 +61,7 @@ function newGame() {
 function roomOf(game) {
   return {
     hostId: "p1",
-    players: [
+    members: [
       ...Object.keys(game.players).map((id) => ({
         id,
         name: id.toUpperCase(),
@@ -314,5 +314,18 @@ describe("spectator view", () => {
       assert.equal(view.history, undefined);
       assert.equal(JSON.stringify(view).includes("chose to do nothing"), false);
     }
+  });
+
+  it("gives a watching host the host's controls, and nobody else", () => {
+    const game = runTo(newGame(), PHASES.VOTE);
+    const hostRoom = { ...roomOf(game), hostId: SPECTATOR_ID };
+    const hostView = getSpectatorView(game, hostRoom, SPECTATOR_ID, START);
+    assert.equal(hostView.me.isHost, true);
+    assert.equal(hostView.vote.canClose, true);
+
+    // roomOf: p1 hosts, so this spectator is not the host.
+    const otherView = spectate(game);
+    assert.equal(otherView.me.isHost, false);
+    assert.equal(otherView.vote.canClose, false);
   });
 });

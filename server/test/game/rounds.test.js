@@ -49,7 +49,7 @@ function newGame(count, seed = 1) {
 function roomFor(game) {
   return {
     hostId: game.order[0],
-    players: game.order.map((id) => ({
+    members: game.order.map((id) => ({
       id,
       name: `Name ${id}`,
       connected: true,

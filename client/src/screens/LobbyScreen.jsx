@@ -3,8 +3,9 @@
  * The host picks roles and starts the game (rulebook "Setup"); everyone
  * else sees the public role list. The server decides whether Start is
  * allowed and says why not. Players who were kicked or left wait here
- * while the game goes on. Anyone but the host can switch to watching the
- * next game as a spectator, or back to playing.
+ * while the game goes on. Anyone can switch to watching the next game as
+ * a spectator, or back to playing. A host who watches still picks the
+ * roles, starts the game, and keeps the host controls during it.
  *  
  * @version 1.0
  */
@@ -35,7 +36,7 @@ function sameSetup(a, b) {
  * @returns {object[]} Room members who play (not spectators).
  */
 function playingMembers(lobby) {
-  return lobby.players.filter((player) => !player.spectator);
+  return lobby.members.filter((member) => !member.spectator);
 }
 
 /**
@@ -81,7 +82,7 @@ export default function LobbyScreen({
   const isHost = Boolean(lobby) && lobby.hostId === playerId;
   const players = lobby ? playingMembers(lobby) : [];
   const spectators = lobby
-    ? lobby.players.filter((player) => player.spectator)
+    ? lobby.members.filter((member) => member.spectator)
     : [];
   const playerCount = players.length;
   const isSpectator = spectators.some((player) => player.id === playerId);
@@ -122,6 +123,11 @@ export default function LobbyScreen({
         {startError && (
           <p className="muted center">{startBlockedReason(lobby)}</p>
         )}
+        {isSpectator && (
+          <p className="muted center">
+            You&apos;ll watch this game and keep the host controls.
+          </p>
+        )}
       </>
     );
   } else {
@@ -137,7 +143,7 @@ export default function LobbyScreen({
   const footer = (
     <>
       {startArea}
-      {lobby && !isHost && !gameRunning && (
+      {lobby && !gameRunning && (
         <button
           type="button"
           className="button button-secondary"

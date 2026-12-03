@@ -38,8 +38,6 @@ export const LOBBY_ERRORS = Object.freeze({
   GAME_IN_PROGRESS: "GAME_IN_PROGRESS",
   /** The room already has MAX_SPECTATORS spectators. */
   SPECTATORS_FULL: "SPECTATORS_FULL",
-  /** The host plays like everyone else (rulebook "Setup"). */
-  HOST_CANNOT_SPECTATE: "HOST_CANNOT_SPECTATE",
 
   SERVER_ERROR: "SERVER_ERROR",
   /** Set by the client when the server does not answer in time. */

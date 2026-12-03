@@ -57,12 +57,12 @@ export function createDevTools({ store }) {
       return fail(LOBBY_ERRORS.GAME_IN_PROGRESS);
     }
     // Spectators don't play, so they don't count toward the limits.
-    const playing = room.players.filter((player) => !player.spectator).length;
+    const playing = room.members.filter((player) => !player.spectator).length;
     const wanted =
       Number.isInteger(count) && count > 0 ? count : MIN_PLAYERS - playing;
     const toAdd = Math.min(wanted, MAX_PLAYERS - playing);
 
-    const taken = new Set(room.players.map((p) => p.name.toLowerCase()));
+    const taken = new Set(room.members.map((p) => p.name.toLowerCase()));
     let latest = room;
     let number = FIRST_BOT_NUMBER;
     for (let added = 0; added < toAdd; added += 1) {
@@ -97,7 +97,7 @@ export function createDevTools({ store }) {
    */
   function autoPlay(game, room, now) {
     let current = game;
-    for (const bot of room.players.filter((player) => player.isBot)) {
+    for (const bot of room.members.filter((player) => player.isBot)) {
       if (!isInGame(current, bot.id)) {
         continue;
       }
@@ -141,7 +141,7 @@ export function createDevTools({ store }) {
     const roles = room.game.order.map((id) => {
       const player = room.game.players[id];
       return {
-        name: room.players.find((entry) => entry.id === id)?.name ?? "",
+        name: room.members.find((entry) => entry.id === id)?.name ?? "",
         role: getRole(player.role).name,
         team: player.team,
         isHead: player.isHead,

@@ -175,8 +175,8 @@ describe("room cleanup", () => {
       mock.timers.tick(GRACE_MS);
       await flush();
       const room = await store.getRoom(host.code);
-      assert.equal(room.players[0].name, "Alice");
-      assert.equal(room.players[0].connected, true);
+      assert.equal(room.members[0].name, "Alice");
+      assert.equal(room.members[0].connected, true);
     });
 
     it("cancels when a new player joins", async () => {
@@ -239,7 +239,7 @@ describe("room cleanup", () => {
         code: host.code,
         hostId: "new-host",
         createdAt: Date.now(),
-        players: [],
+        members: [],
       });
 
       assert.equal(reused?.code, host.code);

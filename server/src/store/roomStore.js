@@ -16,6 +16,8 @@
  */
 
 /**
+ * A room member: someone who plays, or (with `spectator`) watches.
+ *
  * @typedef {object} Player
  * @property {string} id Public player id. Safe to show other players.
  * @property {string} name Display name, unique within the room.
@@ -34,7 +36,9 @@
  * @property {string} code Short room code players type to join.
  * @property {string} hostId Id of the player who hosts the room.
  * @property {number} createdAt Creation time in epoch milliseconds.
- * @property {Player[]} players Players in join order.
+ * @property {Player[]} members Everyone in the room, in join order:
+ *   players and spectators (`spectator` says which). Only players are
+ *   dealt into a game; the game keeps its own `players`.
  * @property {Record<string, number>} roleSetup Host's role choices, by role
  *   id (public).
  * @property {object|null} game The running game (server/src/game), or
@@ -60,11 +64,11 @@
  * @property {(code: string) => Promise<Room|null>} getRoom
  *   Loads a room by code.
  * @property {(code: string) => Promise<boolean>} deleteRoom
- *   Deletes a room and its players' sessions. Resolves false if missing.
+ *   Deletes a room and its members' sessions. Resolves false if missing.
  * @property {(code: string, player: Player) => Promise<Room|null>} addPlayer
- *   Adds a player to the end of a room's player list.
+ *   Adds a member to the end of a room's `members`.
  * @property {(code: string, playerId: string) => Promise<Room|null>}
- *   removePlayer Removes a player and forgets their session.
+ *   removePlayer Removes a member and forgets their session.
  * @property {(code: string, playerId: string,
  *   status: ConnectionStatus) => Promise<Room|null>} updatePlayerConnection
  *   Records whether a player is connected and on which socket.

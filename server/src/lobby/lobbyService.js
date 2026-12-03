@@ -52,7 +52,8 @@ import { generateRoomCode } from "./roomCode.js";
  * @typedef {object} PublicLobby
  * @property {string} roomCode Room code.
  * @property {string} hostId Host's player id.
- * @property {PublicPlayer[]} players Players in join order.
+ * @property {PublicPlayer[]} members Everyone in the room, in join order:
+ *   players and spectators (`spectator` says which).
  * @property {boolean} inGame Whether a game is running.
  * @property {Record<string, number>} roleSetup Host's role choices.
  * @property {object[]} roleOptions Roles the host can pick, with limits
@@ -104,7 +105,7 @@ function validateName(rawName) {
  */
 function isNameTaken(room, name) {
   const wanted = name.toLowerCase();
-  return room.players.some((player) => player.name.toLowerCase() === wanted);
+  return room.members.some((player) => player.name.toLowerCase() === wanted);
 }
 
 /**
@@ -130,7 +131,7 @@ function createPlayer(name, socketId, spectator = false) {
  * @returns {Player[]} Members who play: everyone but spectators.
  */
 function playingMembers(room) {
-  return room.players.filter((player) => !player.spectator);
+  return room.members.filter((player) => !player.spectator);
 }
 
 /**
@@ -138,7 +139,7 @@ function playingMembers(room) {
  * @returns {number} Spectators in the room.
  */
 function spectatorCount(room) {
-  return room.players.filter((player) => player.spectator).length;
+  return room.members.filter((player) => player.spectator).length;
 }
 
 /**
@@ -183,7 +184,7 @@ export function createLobbyService(store, lifecycle) {
     return {
       roomCode: room.code,
       hostId: room.hostId,
-      players: room.players.map((player) => ({
+      members: room.members.map((player) => ({
         id: player.id,
         name: player.name,
         isHost: player.id === room.hostId,
@@ -239,7 +240,7 @@ export function createLobbyService(store, lifecycle) {
         code: generateRoomCode(),
         hostId: player.id,
         createdAt: Date.now(),
-        players: [player],
+        members: [player],
         roleSetup: {},
         game: null,
       });
@@ -335,22 +336,20 @@ export function createLobbyService(store, lifecycle) {
     if (!room) {
       return fail(LOBBY_ERRORS.NOT_IN_ROOM);
     }
-    const people = room.players.filter((player) => !player.isBot);
+    const people = room.members.filter((player) => !player.isBot);
     if (people.length === 0) {
       await lifecycle.syncRoom(room);
       return { ok: true, roomCode, room: null };
     }
     if (room.hostId === playerId) {
-      // The host plays (rulebook "Setup"), so a player takes over when
-      // there is one; a spectator who becomes host starts playing.
+      // A player takes over when there is one, otherwise a spectator. The
+      // new host keeps playing or watching as before: the host may watch
+      // (rulebook "Setup"; Kevin, 2026-12-02).
       const playing = people.filter((player) => !player.spectator);
       const nextHost = findEarliestJoiner(
         playing.length > 0 ? playing : people,
       );
       room = (await store.setHost(roomCode, nextHost.id)) ?? room;
-      if (nextHost.spectator) {
-        room = (await store.setSpectator(roomCode, nextHost.id, false)) ?? room;
-      }
     }
     await lifecycle.syncRoom(room);
     return { ok: true, roomCode, room };
@@ -373,7 +372,7 @@ export function createLobbyService(store, lifecycle) {
     const { roomCode, playerId } = location;
     const before = await store.getRoom(roomCode);
     const previousSocketId =
-      before?.players.find((player) => player.id === playerId)?.socketId ??
+      before?.members.find((player) => player.id === playerId)?.socketId ??
       null;
     const room = await store.updatePlayerConnection(roomCode, playerId, {
       connected: true,
@@ -401,7 +400,7 @@ export function createLobbyService(store, lifecycle) {
     }
     const { roomCode, playerId } = location;
     const room = await store.getRoom(roomCode);
-    const player = room?.players.find((entry) => entry.id === playerId);
+    const player = room?.members.find((entry) => entry.id === playerId);
     if (!player || player.socketId !== socketId) {
       return null;
     }
@@ -450,9 +449,9 @@ export function createLobbyService(store, lifecycle) {
 
   /**
    * Switches a room member between playing and spectating. Only in the
-   * lobby (no game, not even a finished one), never the host (rulebook
-   * "Setup": the host plays like everyone else), and only while the room
-   * has room for another spectator.
+   * lobby (no game, not even a finished one), and only while the room has
+   * room for another spectator. The host may watch too and still runs the
+   * game (rulebook "Setup"; Kevin, 2026-12-02).
    *
    * @param {{ roomCode: string, playerId: string, spectate: unknown }}
    *   request Request; spectate: true to watch, false to play.
@@ -460,7 +459,7 @@ export function createLobbyService(store, lifecycle) {
    */
   async function setSpectator({ roomCode, playerId, spectate }) {
     const room = await store.getRoom(roomCode);
-    const player = room?.players.find((entry) => entry.id === playerId);
+    const player = room?.members.find((entry) => entry.id === playerId);
     if (!player) {
       return fail(LOBBY_ERRORS.NOT_IN_ROOM);
     }
@@ -468,9 +467,6 @@ export function createLobbyService(store, lifecycle) {
       return fail(LOBBY_ERRORS.GAME_IN_PROGRESS);
     }
     const wanted = spectate === true;
-    if (wanted && room.hostId === playerId) {
-      return fail(LOBBY_ERRORS.HOST_CANNOT_SPECTATE);
-    }
     if (wanted && !player.spectator && spectatorCount(room) >= MAX_SPECTATORS) {
       return fail(LOBBY_ERRORS.SPECTATORS_FULL);
     }

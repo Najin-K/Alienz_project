@@ -1,8 +1,9 @@
 /**
  * @file Unit tests for spectators in the lobby and the game runner:
- * joining as a spectator (also mid-game), the spectator cap, the host
- * always playing, Start counting players only, and each socket getting
- * the right view. Uses node:test fake timers so no test waits.
+ * joining as a spectator (also mid-game), the spectator cap, Start
+ * counting players only, each socket getting the right view, and a host
+ * who watches but still runs the game (Kevin, 2026-12-02). Uses node:test
+ * fake timers so no test waits.
  *
  * @version 1.0
  */
@@ -100,23 +101,35 @@ describe("spectators in the lobby", () => {
 
     const room = await store.getRoom(code);
     const view = lobby.toPublicLobby(room);
-    assert.equal(view.players.length, PLAYER_COUNT);
-    assert.equal(view.players.at(-1).spectator, true);
+    assert.equal(view.members.length, PLAYER_COUNT);
+    assert.equal(view.members.at(-1).spectator, true);
     assert.equal(view.startCheck.error, GAME_ERRORS.TOO_FEW_PLAYERS);
     assert.equal(view.maxSpectators, MAX_SPECTATORS);
   });
 
-  it("switches between watching and playing, never the host", async () => {
+  it("switches between watching and playing, the host too", async () => {
     const { lobby, store } = setup();
     const { code, hostId, ids } = await roomWithPlayers(lobby);
     const player = ids[1];
 
-    const hostTry = await lobby.setSpectator({
+    const hostOn = await lobby.setSpectator({
       roomCode: code,
       playerId: hostId,
       spectate: true,
     });
-    assert.equal(hostTry.error, LOBBY_ERRORS.HOST_CANNOT_SPECTATE);
+    assert.equal(hostOn.ok, true, hostOn.error);
+    let view = lobby.toPublicLobby(await store.getRoom(code));
+    assert.equal(view.hostId, hostId, "still the host");
+    assert.equal(
+      view.members.find((member) => member.id === hostId).spectator,
+      true,
+    );
+    assert.equal(view.startCheck.error, GAME_ERRORS.TOO_FEW_PLAYERS);
+    await lobby.setSpectator({
+      roomCode: code,
+      playerId: hostId,
+      spectate: false,
+    });
 
     const on = await lobby.setSpectator({
       roomCode: code,
@@ -124,7 +137,7 @@ describe("spectators in the lobby", () => {
       spectate: true,
     });
     assert.equal(on.ok, true);
-    let view = lobby.toPublicLobby(await store.getRoom(code));
+    view = lobby.toPublicLobby(await store.getRoom(code));
     assert.equal(view.startCheck.error, GAME_ERRORS.TOO_FEW_PLAYERS);
 
     await lobby.setSpectator({
@@ -165,11 +178,109 @@ describe("spectators in the lobby", () => {
     await lobby.leaveRoom({ sessionToken: host.sessionToken });
     assert.equal((await store.getRoom(code)).hostId, player.playerId);
 
-    // With only a spectator left, they become host and play.
+    // With only a spectator left, they become host and keep watching.
     await lobby.leaveRoom({ sessionToken: player.sessionToken });
     const room = await store.getRoom(code);
     assert.equal(room.hostId, spectator.playerId);
-    assert.equal(room.players[0].spectator, false);
+    assert.equal(room.members[0].spectator, true);
+  });
+});
+
+describe("a host who watches", () => {
+  /**
+   * A room with a watching host and PLAYER_COUNT players, and a started
+   * game. The host's socket is "s-host".
+   */
+  async function startedWithWatchingHost() {
+    const context = setup();
+    const { lobby, runner } = context;
+    const { code, hostId, ids } = await roomWithPlayers(
+      lobby,
+      PLAYER_COUNT + 1,
+    );
+    const watching = await lobby.setSpectator({
+      roomCode: code,
+      playerId: hostId,
+      spectate: true,
+    });
+    assert.equal(watching.ok, true, watching.error);
+    const reply = await runner.startGame({ roomCode: code, playerId: hostId });
+    assert.equal(reply.ok, true, reply.error);
+    return { ...context, code, hostId, playerIds: ids.slice(1) };
+  }
+
+  it("starts a game without being dealt in", async () => {
+    const { store, emits, code, hostId, playerIds } =
+      await startedWithWatchingHost();
+    const { game } = await store.getRoom(code);
+    assert.deepEqual(game.order, playerIds);
+    assert.equal(game.players[hostId], undefined);
+
+    const view = viewsTo(emits, "s-host").at(-1);
+    assert.equal(view.spectator, true);
+    assert.equal(view.me.isHost, true);
+    assert.equal(view.players.length, PLAYER_COUNT);
+  });
+
+  it("closes the vote, kicks, and plays again while watching", async () => {
+    const { lobby, store, runner, emits, code, hostId, playerIds } =
+      await startedWithWatchingHost();
+    // A second spectator, who must not get the host's controls.
+    const other = await watch(lobby, code, "Other", "s-other");
+    assert.equal(other.ok, true, other.error);
+    // Night, Dawn, and Day, skipped the way the host's dev button does.
+    for (let skip = 0; skip < 3; skip += 1) {
+      const skipped = await runner.hostSkipPhase({
+        roomCode: code,
+        playerId: hostId,
+      });
+      assert.equal(skipped.ok, true, skipped.error);
+    }
+    let room = await store.getRoom(code);
+    assert.equal(room.game.phase, PHASES.VOTE);
+    await runner.syncPresence(code);
+    assert.equal(viewsTo(emits, "s-host").at(-1).vote.canClose, true);
+    assert.equal(viewsTo(emits, "s-other").at(-1).vote.canClose, false);
+
+    const closed = await runner.hostCloseVote({
+      roomCode: code,
+      playerId: hostId,
+    });
+    assert.equal(closed.ok, true, closed.error);
+
+    room = await store.getRoom(code);
+    const head = room.game.order.find((id) => room.game.players[id].isHead);
+    const bystander = playerIds.find((id) => id !== head);
+    const kicked = await runner.kickPlayer({
+      roomCode: code,
+      playerId: hostId,
+      targetId: bystander,
+    });
+    assert.equal(kicked.ok, true, kicked.error);
+    room = await store.getRoom(code);
+    assert.equal(room.game.order.includes(bystander), false);
+
+    // Kicking the Head ends the game ("Lobby, disconnects, and joining").
+    await runner.kickPlayer({
+      roomCode: code,
+      playerId: hostId,
+      targetId: head,
+    });
+    room = await store.getRoom(code);
+    assert.equal(room.game.phase, PHASES.OVER);
+    const overView = viewsTo(emits, "s-host").at(-1);
+    assert.equal(overView.me.isHost, true);
+    assert.ok(overView.over);
+
+    const again = await runner.playAgain({ roomCode: code, playerId: hostId });
+    assert.equal(again.ok, true, again.error);
+    room = await store.getRoom(code);
+    assert.equal(room.game, null);
+    assert.equal(
+      room.members.find((member) => member.id === hostId).spectator,
+      true,
+      "still watching for the next game",
+    );
   });
 });
 

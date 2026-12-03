@@ -54,11 +54,11 @@ function pickScreen(status, view, showPlayers) {
   if (!view) {
     return SCREEN.LOBBY;
   }
-  if (view.spectator) {
-    return SCREEN.SPECTATOR;
+  // The host's Players page, also when the host is watching.
+  if (showPlayers) {
+    return SCREEN.PLAYERS;
   }
-
-  return showPlayers ? SCREEN.PLAYERS : PHASE_SCREENS[view.phase];
+  return view.spectator ? SCREEN.SPECTATOR : PHASE_SCREENS[view.phase];
 }
 
 /** @returns {import('react').ReactElement} The app. */

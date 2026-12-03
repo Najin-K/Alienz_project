@@ -48,8 +48,10 @@ Hunter, Radio Operator). The host picks roles in the lobby (or taps
   remembers its settings. See [Sound](#sound).
 - **Spectators:** anyone can watch instead of play. Tap **Watch as
   spectator** on the Home screen (this also works while a game is
-  running), or switch in the lobby (anyone but the host, who always
-  plays). Spectators are never dealt in and don't count toward the 5 to
+  running), or switch in the lobby. The host can watch too: they aren't
+  dealt in but keep every host control on the spectator screen (Start,
+  the **Players** page and kicks, Close vote, Play again, and the dev
+  skip). Spectators are never dealt in and don't count toward the 5 to
   20 players; a room holds up to 10 (`MAX_SPECTATORS` in
   `shared/lobby.js`). Their screen shows everything: every player's role
   and team, night choices as they're made, what each action did in
@@ -169,7 +171,8 @@ the client shows a dashed "Dev tools" panel:
   Bots act on their own: at Night they pick the first choice(s) listed
   (a bot Head abducts the first human as a Regular Alien; a bot Hunter
   never sets the trap); at Vote they abstain until the host votes, then
-  copy the host's vote, so you can steer a result.
+  copy the host's vote, so you can steer a result. A host who watches
+  can't vote, so the bots abstain; close the vote or skip instead.
 - **Show all roles** (in game): lists everyone's role.
 - **Skip to Dawn / Skip to Day / Skip to Vote / Close the vote** (host
   only, one button that names the current phase's skip): tap it, then
@@ -288,7 +291,7 @@ error codes are in `shared/lobby.js` and `shared/game.js`.
 |------------------|--------------------|------------------------------------|
 | `room:create`    | client -> server   | `{ name }`                         |
 | `room:join`      | client -> server   | `{ roomCode, name, spectate? }` (`spectate: true` also works mid-game) |
-| `room:spectate`  | client -> server   | `{ spectate }` (lobby only; not the host) |
+| `room:spectate`  | client -> server   | `{ spectate }` (lobby only; the host too) |
 | `room:leave`     | client -> server   | `{}`                               |
 | `session:resume` | client -> server   | `{ sessionToken }`                 |
 | `roles:set`      | host -> server     | `{ roles: { [roleId]: copies } }`  |
@@ -299,12 +302,15 @@ error codes are in `shared/lobby.js` and `shared/game.js`.
 | `game:playAgain` | host -> server     | `{}` (after Game Over)             |
 | `game:kick`      | host -> server     | `{ playerId }` (during a game, not yourself) |
 | `game:leave`     | client -> server   | `{}` (during a game; not the host) |
-| `lobby:update`   | server -> room     | public lobby (players, roles, start check) |
+| `lobby:update`   | server -> room     | public lobby (`members`, roles, start check) |
 | `game:view`      | server -> 1 player | that player's view, a spectator's view, or `null` |
 | `dev:*`          | dev only           | `addBots`, `revealAll`, `endGame`, `skipPhase` (host, any phase but Game Over) |
 
 Session tokens are only ever sent to the player they belong to. Lobby
-updates carry each player's id, name, host flag, and connection status.
+updates carry `members`, everyone in the room (players and spectators),
+with each one's id, name, host flag, spectator flag, and connection
+status. On the server, the room keeps the same list as `room.members`;
+`game.players` holds only the players dealt into the game.
 During a game, each player gets their own `game:view`, built by
 `getPlayerView` in `server/src/game/view.js`; raw game state is never
 sent, and no player receives another player's role, night action, or
@@ -331,10 +337,12 @@ shows everything; the runner sends it only to their sockets.
   - In dev, the server logs `[rooms]` lines for create, cleanup timer
     start/cancel, and delete. To watch it quickly, set
     `ROOM_CLEANUP_GRACE_SECONDS=10` in `.env`.
-- If the host leaves the room (from the lobby or after Game Over), the
-  player who joined earliest becomes host. The host can't leave a game in
-  progress and is never replaced during one; while the host is offline,
-  nobody can kick or press Play again.
+- If the host leaves the room (from the lobby, after Game Over, or while
+  watching a game), the player who joined earliest becomes host; a
+  spectator takes over only when no players are left, and keeps
+  watching. A host who plays can't leave a game in progress and is never
+  replaced during one; while the host is offline, nobody can kick or
+  press Play again.
 - Names must be unique within a room (ignoring case).
 - Nobody can join a room while its game is running. A player in the game
   uses **Leave game** first; players waiting in the lobby (kicked or left)

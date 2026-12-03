@@ -49,7 +49,7 @@ function fail(error) {
  */
 function offlineIdsOf(room, game) {
   return game.order.filter((id) => {
-    const player = room.players.find((entry) => entry.id === id);
+    const player = room.members.find((entry) => entry.id === id);
     return Boolean(player) && !player.connected && !player.isBot;
   });
 }
@@ -59,7 +59,7 @@ function offlineIdsOf(room, game) {
  * @returns {object[]} Room members who play: everyone but spectators.
  */
 function playersOf(room) {
-  return room.players.filter((player) => !player.spectator);
+  return room.members.filter((player) => !player.spectator);
 }
 
 /**
@@ -135,7 +135,7 @@ export function createGameRunner({
    * @param {string} playerId Player id.
    */
   function sendView(room, playerId) {
-    const player = room.players.find((entry) => entry.id === playerId);
+    const player = room.members.find((entry) => entry.id === playerId);
     if (!player?.socketId || player.isBot) {
       return;
     }
@@ -148,9 +148,9 @@ export function createGameRunner({
     io.to(player.socketId).emit(SERVER_EVENTS.GAME_VIEW, view);
   }
 
-  /** @param {Room} room Room whose players should get fresh views. */
+  /** @param {Room} room Room whose members should get fresh views. */
   function broadcastViews(room) {
-    for (const player of room.players) {
+    for (const player of room.members) {
       sendView(room, player.id);
     }
   }

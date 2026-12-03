@@ -58,7 +58,7 @@ function newGame(count = 8, roleSetup = {}, seed = 1) {
 function roomFor(game) {
   return {
     hostId: "p1",
-    players: Object.keys(game.players).map((id) => ({
+    members: Object.keys(game.players).map((id) => ({
       id,
       name: "",
       connected: true,

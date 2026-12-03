@@ -81,14 +81,17 @@ function tally(ballots, nameOf) {
  * Builds a spectator's view of the game.
  *
  * @param {import('./engine.js').Game} game The game.
- * @param {{ hostId: string, players: { id: string, name: string,
+ * @param {{ hostId: string, members: { id: string, name: string,
  *   connected: boolean, isBot?: boolean }[] }} room Room the game is in.
  * @param {string} spectatorId The spectator's player id.
  * @param {number} now Current time (epoch ms).
  * @returns {object} The view.
  */
 export function getSpectatorView(game, room, spectatorId, now) {
-  const lobbyPlayer = (id) => room.players.find((player) => player.id === id);
+  // The host may watch and keeps running the game (rulebook "Setup";
+  // Kevin, 2026-12-02).
+  const isHost = spectatorId === room.hostId;
+  const lobbyPlayer = (id) => room.members.find((player) => player.id === id);
   const nameOf = (id) => game.names?.[id] ?? lobbyPlayer(id)?.name ?? "";
   const departures = game.departures ?? [];
   const departureOf = (id) =>
@@ -132,8 +135,9 @@ export function getSpectatorView(game, room, spectatorId, now) {
       return { id, name, team, summary, copies };
     }),
     // Only the fields the app needs to treat this as the viewer's own
-    // view; a spectator has no seat, role, or team.
-    me: { id: spectatorId, isHost: false },
+    // view; a spectator has no seat, role, or team. isHost turns on the
+    // host's controls (Players, Close vote, Play again).
+    me: { id: spectatorId, isHost },
     players,
     lastResult: game.lastResult
       ? {
@@ -202,7 +206,7 @@ export function getSpectatorView(game, room, spectatorId, now) {
           name: nameOf(id),
           role: describeRole(game.players[id].role),
           // The fake button: nothing this player does tonight matters.
-          idle: prompt.kind === NIGHT_ACTIONS.FAKE,
+          idle: prompt?.kind === NIGHT_ACTIONS.FAKE,
           text: action ? renderPlannedAction(action, nameOf) : NOT_CHOSEN_TEXT,
           chosen: Boolean(action),
         };
@@ -222,6 +226,7 @@ export function getSpectatorView(game, room, spectatorId, now) {
       total: game.order.length,
       threshold: game.settings.voteThreshold,
       lockRemainingMs: remaining(game.vote.lockDeadline, now),
+      canClose: isHost,
     };
   } else if (game.phase === PHASES.OVER) {
     const { winner, reason, headId } = game.outcome;

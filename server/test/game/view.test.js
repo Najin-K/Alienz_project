@@ -52,7 +52,7 @@ function bigGame(seed) {
   });
   const room = {
     hostId: "p1",
-    players: playerIds.map((id) => ({
+    members: playerIds.map((id) => ({
       id,
       name: `Name ${id}`,
       connected: true,

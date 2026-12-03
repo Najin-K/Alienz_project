@@ -4,7 +4,9 @@
  * server/src/game/spectatorView.js): every player's role and team, night
  * choices as they are made, what each action did, every player's private
  * dawn news, and every ballot. Nothing here is behind a tap-to-reveal:
- * spectators aren't playing, so there is nothing of theirs to hide.
+ * spectators aren't playing, so there is nothing of theirs to hide. The
+ * host may watch too (Kevin, 2026-12-02) and gets the host's controls
+ * here: the Players page (kicks), Close vote, and Play again.
  *
  * @version 1.0
  */
@@ -264,32 +266,83 @@ function RoundHistory({ entry, open }) {
 }
 
 /**
- * @param {object} props Props from useGame and useLobby.
+ * @param {object} props Props from useGame, useLobby, and App.
  * @param {object} props.view The spectator view.
  * @param {number} props.receivedAt When the view arrived.
  * @param {() => Promise<object>} props.leaveRoom Leaves the room.
+ * @param {() => Promise<object>} props.closeVote Host: close the vote now.
+ * @param {() => Promise<object>} props.playAgain Host: back to the lobby.
+ * @param {() => void} props.openPlayers Host: opens the Players page.
  * @returns {import('react').ReactElement} The screen.
  */
-export default function SpectatorScreen({ view, receivedAt, leaveRoom }) {
+export default function SpectatorScreen({
+  view,
+  receivedAt,
+  leaveRoom,
+  closeVote,
+  playAgain,
+  openPlayers,
+}) {
   const [error, setError] = useState(null);
   const { phase } = view;
+  const isHost = view.me.isHost;
 
-  async function leave() {
+  /** @param {() => Promise<object>} action Request to send. */
+  async function send(action) {
     setError(null);
-    const reply = await leaveRoom();
+    const reply = await action();
     if (!reply.ok) {
       setError(errorMessage(reply.error));
     }
   }
 
+  let hostActions = null;
+  if (isHost && phase === PHASES.OVER) {
+    hostActions = (
+      <button
+        type="button"
+        className="button button-primary"
+        onClick={() => send(playAgain)}
+      >
+        Play again
+      </button>
+    );
+  } else if (isHost) {
+    hostActions = (
+      <>
+        {view.vote?.canClose && (
+          <button
+            type="button"
+            className="button button-ghost"
+            onClick={() => send(closeVote)}
+          >
+            Close vote now (missing votes count as Abstain)
+          </button>
+        )}
+        <button
+          type="button"
+          className="button button-ghost"
+          onClick={openPlayers}
+        >
+          Players
+        </button>
+      </>
+    );
+  }
+
   const footer = (
     <>
-      {phase === PHASES.OVER && (
+      {hostActions}
+      {phase === PHASES.OVER && !isHost && (
         <p className="muted center">
           The host can start a new game in this room.
         </p>
       )}
-      <button type="button" className="button button-ghost" onClick={leave}>
+      <button
+        type="button"
+        className="button button-ghost"
+        onClick={() => send(leaveRoom)}
+      >
         Leave room
       </button>
       {error && (
