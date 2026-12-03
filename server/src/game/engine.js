@@ -95,6 +95,11 @@ const MAX_STEPS_PER_ADVANCE = 10;
  * @property {{ winner: string, reason: string,
  *   headId: string }|null} outcome How the game ended.
  * @property {string[]} alienRolesGone Alien roles cured away for good.
+ * @property {{ round: number, log: object[],
+ *   notices: Record<string, object[]>, vote: { ballots: Record<string,
+ *   Ballot>, hypnotizedIds: string[], result: object }|null }[]} history
+ *   Every round so far: the night log (nightLog.js), every player's dawn
+ *   notices, and the vote's ballots. Spectators only (spectatorView.js).
  */
 
 /**
@@ -165,6 +170,7 @@ export function createGame({
     lastResult: null,
     outcome: null,
     alienRolesGone: [],
+    history: [],
   };
   enterPhase(game, PHASES.NIGHT, now);
   return game;
@@ -253,6 +259,9 @@ function finishVote(game, now) {
   for (const playerId of game.order) {
     game.vote.ballots[playerId] ??= { abstain: true };
   }
+  const hypnotizedIds = game.order.filter(
+    (id) => game.players[id].hypnotizedBy,
+  );
   // Hypnosis lasts for this vote only ("Hypnotist").
   for (const playerId of game.order) {
     game.players[playerId].hypnotizedBy = null;
@@ -263,6 +272,15 @@ function finishVote(game, now) {
     game.players[result.targetId].cleared = true;
   }
   game.lastResult = { ...result, round: game.round };
+  // For spectators: who voted for whom (players never see this).
+  const round = game.history?.find((entry) => entry.round === game.round);
+  if (round) {
+    round.vote = {
+      ballots: structuredClone(game.vote.ballots),
+      hypnotizedIds,
+      result: game.lastResult,
+    };
+  }
 
   const outcome = checkWinAfterVote(game, result);
   if (outcome) {

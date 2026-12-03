@@ -11,7 +11,7 @@
  *   instead of throwing.
  *
  * This file holds types only. See memoryRoomStore.js for an implementation.
- * 
+ *
  * @version 1.0
  */
 
@@ -25,6 +25,8 @@
  * @property {boolean} connected Whether the player has a live socket.
  * @property {number} joinedAt Join time in epoch milliseconds.
  * @property {boolean} [isBot] Dev-only bot player (NODE_ENV=development).
+ * @property {boolean} [spectator] Watches games instead of playing: never
+ *   dealt in, and sees every role (game/spectatorView.js).
  */
 
 /**
@@ -33,6 +35,8 @@
  * @property {string} hostId Id of the player who hosts the room.
  * @property {number} createdAt Creation time in epoch milliseconds.
  * @property {Player[]} players Players in join order.
+ * @property {Record<string, number>} roleSetup Host's role choices, by role
+ *   id (public).
  * @property {object|null} game The running game (server/src/game), or
  *   null in the lobby. Never sent to clients as-is.
  */
@@ -66,6 +70,13 @@
  *   Records whether a player is connected and on which socket.
  * @property {(code: string, playerId: string) => Promise<Room|null>} setHost
  *   Makes a player in the room the host.
+ * @property {(code: string,
+ *   roleSetup: Record<string, number>) => Promise<Room|null>} setRoleSetup
+ *   Replaces the host's role choices.
+ * @property {(code: string, playerId: string,
+ *   spectator: boolean) => Promise<Room|null>} setSpectator
+ *   Marks a player as a spectator, or as playing again.
+
  * @property {(code: string, game: object|null) => Promise<Room|null>}
  *   saveGame Replaces the room's game (null ends it).
  * @property {(sessionToken: string) => Promise<PlayerLocation|null>}

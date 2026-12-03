@@ -1,11 +1,11 @@
 /**
  * @file Picks the room store the server uses. Only the in-memory store
  * exists today; a Redis or database store would be chosen here.
- * 
+ *
  * @version 1.0
  */
 
-import { createMemoryRoomStore } from './memoryRoomStore.js';
+import { createMemoryRoomStore } from "./memoryRoomStore.js";
 
 /**
  * Creates the room store for this server.

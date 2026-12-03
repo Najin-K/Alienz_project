@@ -4,13 +4,13 @@
  * the public lobby to the room. All decisions live in lobbyService.js.
  * Connection changes also go to the game runner, which records who is
  * offline and refreshes every player's game view.
- * 
+ *
  * @version 1.0
  */
 
-import { CLIENT_EVENTS, SOCKET_IO_EVENTS } from '../../../shared/events.js';
-import { LOBBY_ERRORS } from '../../../shared/lobby.js';
-import { broadcastLobby, withAck } from './withAck.js';
+import { CLIENT_EVENTS, SOCKET_IO_EVENTS } from "../../../shared/events.js";
+import { LOBBY_ERRORS } from "../../../shared/lobby.js";
+import { broadcastLobby, withAck } from "./withAck.js";
 
 /**
  * Registers lobby events on one socket.
@@ -25,10 +25,11 @@ import { broadcastLobby, withAck } from './withAck.js';
  *   typeof import('../runner/gameRunner.js').createGameRunner>}
  *   services.gameRunner Game runner.
  */
-export function registerLobbyHandlers(io, socket, {
-  lobbyService,
-  gameRunner,
-}) {
+export function registerLobbyHandlers(
+  io,
+  socket,
+  { lobbyService, gameRunner },
+) {
   /**
    * Ties this socket to a player's session and Socket.IO room.
    *
@@ -53,9 +54,9 @@ export function registerLobbyHandlers(io, socket, {
     socket.data.roomCode = null;
   }
 
-  socket.on(CLIENT_EVENTS.ROOM_CREATE, withAck(
+  socket.on(
     CLIENT_EVENTS.ROOM_CREATE,
-    async ({ name }, reply) => {
+    withAck(CLIENT_EVENTS.ROOM_CREATE, async ({ name }, reply) => {
       if (socket.data.sessionToken) {
         reply({ ok: false, error: LOBBY_ERRORS.ALREADY_IN_ROOM });
         return;
@@ -76,39 +77,70 @@ export function registerLobbyHandlers(io, socket, {
         sessionToken: result.sessionToken,
       });
       broadcastLobby(io, lobbyService, result.room);
-    },
-  ));
+    }),
+  );
 
-  socket.on(CLIENT_EVENTS.ROOM_JOIN, withAck(
+  socket.on(
     CLIENT_EVENTS.ROOM_JOIN,
-    async ({ roomCode, name }, reply) => {
-      if (socket.data.sessionToken) {
-        reply({ ok: false, error: LOBBY_ERRORS.ALREADY_IN_ROOM });
+    withAck(
+      CLIENT_EVENTS.ROOM_JOIN,
+      async ({ roomCode, name, spectate }, reply) => {
+        if (socket.data.sessionToken) {
+          reply({ ok: false, error: LOBBY_ERRORS.ALREADY_IN_ROOM });
+          return;
+        }
+        const result = await lobbyService.joinRoom({
+          roomCode,
+          name,
+          socketId: socket.id,
+          spectate,
+        });
+        if (!result.ok) {
+          reply(result);
+          return;
+        }
+        enterRoom(result.room.code, result.playerId, result.sessionToken);
+        reply({
+          ok: true,
+          roomCode: result.room.code,
+          playerId: result.playerId,
+          sessionToken: result.sessionToken,
+        });
+        broadcastLobby(io, lobbyService, result.room);
+        // A spectator joining a game in progress gets their view at once.
+        if (result.room.game) {
+          await gameRunner.syncPresence(result.room.code);
+        }
+      },
+    ),
+  );
+
+  socket.on(
+    CLIENT_EVENTS.ROOM_SPECTATE,
+    withAck(CLIENT_EVENTS.ROOM_SPECTATE, async ({ spectate }, reply) => {
+      const { roomCode, playerId } = socket.data;
+      if (!roomCode || !playerId) {
+        reply({ ok: false, error: LOBBY_ERRORS.NOT_IN_ROOM });
         return;
       }
-      const result = await lobbyService.joinRoom({
+      const result = await lobbyService.setSpectator({
         roomCode,
-        name,
-        socketId: socket.id,
+        playerId,
+        spectate,
       });
       if (!result.ok) {
         reply(result);
         return;
       }
-      enterRoom(result.room.code, result.playerId, result.sessionToken);
-      reply({
-        ok: true,
-        roomCode: result.room.code,
-        playerId: result.playerId,
-        sessionToken: result.sessionToken,
-      });
+      reply({ ok: true });
       broadcastLobby(io, lobbyService, result.room);
-    },
-  ));
+    }),
+  );
 
-  socket.on(CLIENT_EVENTS.ROOM_LEAVE, withAck(
+  socket.on(
     CLIENT_EVENTS.ROOM_LEAVE,
-    async (_payload, reply) => {
+
+    withAck(CLIENT_EVENTS.ROOM_LEAVE, async (_payload, reply) => {
       const { sessionToken } = socket.data;
       if (!sessionToken) {
         reply({ ok: false, error: LOBBY_ERRORS.NOT_IN_ROOM });
@@ -124,12 +156,12 @@ export function registerLobbyHandlers(io, socket, {
       if (result.room) {
         broadcastLobby(io, lobbyService, result.room);
       }
-    },
-  ));
+    }),
+  );
 
-  socket.on(CLIENT_EVENTS.SESSION_RESUME, withAck(
+  socket.on(
     CLIENT_EVENTS.SESSION_RESUME,
-    async ({ sessionToken }, reply) => {
+    withAck(CLIENT_EVENTS.SESSION_RESUME, async ({ sessionToken }, reply) => {
       const result = await lobbyService.resumeSession({
         sessionToken,
         socketId: socket.id,
@@ -155,8 +187,8 @@ export function registerLobbyHandlers(io, socket, {
       if (previousSocketId && previousSocketId !== socket.id) {
         io.in(previousSocketId).disconnectSockets(true);
       }
-    },
-  ));
+    }),
+  );
 
   socket.on(SOCKET_IO_EVENTS.DISCONNECT, async () => {
     const { sessionToken } = socket.data;
@@ -174,7 +206,7 @@ export function registerLobbyHandlers(io, socket, {
         await gameRunner.syncPresence(room.code);
       }
     } catch (error) {
-      console.error('[sockets] disconnect failed:', error);
+      console.error("[sockets] disconnect failed:", error);
     }
   });
 }

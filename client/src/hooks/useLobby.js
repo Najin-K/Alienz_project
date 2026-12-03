@@ -42,11 +42,14 @@ export function useLobby() {
   /**
    * @param {string} code Room code.
    * @param {string} name Display name.
+   * @param {boolean} [spectate] Join as a spectator (also works while a
+   *   game is running).
    */
-  async function joinRoom(code, name) {
+  async function joinRoom(code, name, spectate = false) {
     const reply = await request(CLIENT_EVENTS.ROOM_JOIN, {
       roomCode: code,
       name,
+      spectate,
     });
     if (reply.ok) {
       startSession(reply);
@@ -78,6 +81,15 @@ export function useLobby() {
     return request(CLIENT_EVENTS.GAME_START);
   }
 
+  /**
+   * In the lobby, anyone but the host: watch the next game, or play.
+   *
+   * @param {boolean} spectate True to watch, false to play.
+   */
+  function setSpectating(spectate) {
+    return request(CLIENT_EVENTS.ROOM_SPECTATE, { spectate });
+  }
+
   return {
     ...connection,
     lobby: lobby && lobby.roomCode === roomCode ? lobby : null,
@@ -86,5 +98,7 @@ export function useLobby() {
     leaveRoom,
     setRoles,
     startGame,
+    setSpectating,
   };
+
 }

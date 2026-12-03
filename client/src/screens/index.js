@@ -14,6 +14,7 @@ import HomeScreen from "./HomeScreen.jsx";
 import LobbyScreen from "./LobbyScreen.jsx";
 import NightScreen from "./NightScreen.jsx";
 import PlayersScreen from "./PlayersScreen.jsx";
+import SpectatorScreen from "./SpectatorScreen.jsx";
 import VoteScreen from "./VoteScreen.jsx";
 
 /** Screen ids. */
@@ -27,6 +28,8 @@ export const SCREEN = Object.freeze({
   GAME_OVER: "gameOver",
   /** The host's Players page (kick), opened from any game phase. */
   PLAYERS: "players",
+  /** A spectator's screen, for every phase. */
+  SPECTATOR: "spectator",
 });
 
 /** Component for each screen id. */
@@ -39,7 +42,9 @@ export const SCREEN_COMPONENTS = Object.freeze({
   [SCREEN.VOTE]: VoteScreen,
   [SCREEN.GAME_OVER]: GameOverScreen,
   [SCREEN.PLAYERS]: PlayersScreen,
+  [SCREEN.SPECTATOR]: SpectatorScreen,
 });
+
 
 /** Screen for each game phase (rulebook "Round structure"). */
 export const PHASE_SCREENS = Object.freeze({

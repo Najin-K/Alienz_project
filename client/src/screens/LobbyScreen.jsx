@@ -3,7 +3,8 @@
  * The host picks roles and starts the game (rulebook "Setup"); everyone
  * else sees the public role list. The server decides whether Start is
  * allowed and says why not. Players who were kicked or left wait here
- * while the game goes on.
+ * while the game goes on. Anyone but the host can switch to watching the
+ * next game as a spectator, or back to playing.
  *  
  * @version 1.0
  */
@@ -31,11 +32,19 @@ function sameSetup(a, b) {
 
 /**
  * @param {object} lobby Public lobby.
+ * @returns {object[]} Room members who play (not spectators).
+ */
+function playingMembers(lobby) {
+  return lobby.players.filter((player) => !player.spectator);
+}
+
+/**
+ * @param {object} lobby Public lobby.
  * @returns {string} Why Start is disabled.
  */
 function startBlockedReason(lobby) {
   const { error, minPlayers, maxPlayers } = lobby.startCheck;
-  const count = lobby.players.length;
+  const count = playingMembers(lobby).length;
   if (error === GAME_ERRORS.TOO_FEW_PLAYERS) {
     return `Need at least ${minPlayers} players to start (${count} now).`;
   }
@@ -53,6 +62,8 @@ function startBlockedReason(lobby) {
  * @param {() => Promise<object>} props.leaveRoom Leaves the room.
  * @param {(roles: object) => Promise<object>} props.setRoles Host: roles.
  * @param {() => Promise<object>} props.startGame Host: start.
+ * @param {(spectate: boolean) => Promise<object>} props.setSpectating
+ *   Switches between watching and playing.
  * @returns {import('react').ReactElement} The screen.
  */
 export default function LobbyScreen({
@@ -62,12 +73,18 @@ export default function LobbyScreen({
   leaveRoom,
   setRoles,
   startGame,
+  setSpectating,
 }) {
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState(null);
 
   const isHost = Boolean(lobby) && lobby.hostId === playerId;
-  const playerCount = lobby ? lobby.players.length : 0;
+  const players = lobby ? playingMembers(lobby) : [];
+  const spectators = lobby
+    ? lobby.players.filter((player) => player.spectator)
+    : [];
+  const playerCount = players.length;
+  const isSpectator = spectators.some((player) => player.id === playerId);
   const startError = lobby?.startCheck.error ?? null;
   // A player who sees the lobby while a game runs was kicked or left: they
   // wait for the next game ("Lobby, disconnects, and joining").
@@ -109,13 +126,27 @@ export default function LobbyScreen({
     );
   } else {
     startArea = (
-      <p className="muted center">Waiting for the host to start…</p>
+      <p className="muted center">
+        {isSpectator
+          ? 'You’ll watch the next game as a spectator.'
+          : 'Waiting for the host to start…'}
+      </p>
     );
   }
 
   const footer = (
     <>
       {startArea}
+      {lobby && !isHost && !gameRunning && (
+        <button
+          type="button"
+          className="button button-secondary"
+          disabled={isBusy}
+          onClick={() => run(() => setSpectating(!isSpectator))}
+        >
+          {isSpectator ? 'Play in the next game' : 'Watch as spectator'}
+        </button>
+      )}
       <button
         type="button"
         className="button button-ghost"
@@ -144,10 +175,20 @@ export default function LobbyScreen({
 
       <h2 className="section-title">Players ({playerCount})</h2>
       {lobby ? (
-        <PlayerList players={lobby.players} selfId={playerId} />
+        <PlayerList players={players} selfId={playerId} />
       ) : (
         <p className="muted">Loading players…</p>
       )}
+
+      {spectators.length > 0 && (
+        <>
+          <h2 className="section-title">
+            Spectators ({spectators.length} of {lobby.maxSpectators})
+          </h2>
+          <PlayerList players={spectators} selfId={playerId} />
+        </>
+      )}
+
 
       {lobby && (
         <>

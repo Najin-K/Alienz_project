@@ -2,12 +2,12 @@
  * @file Shared helpers for socket handlers: a wrapper that always gives a
  * handler a reply function and never lets it throw, and the lobby
  * broadcast.
- * 
+ *
  * @version 1.0
  */
 
-import { SERVER_EVENTS } from '../../../shared/events.js';
-import { LOBBY_ERRORS } from '../../../shared/lobby.js';
+import { SERVER_EVENTS } from "../../../shared/events.js";
+import { LOBBY_ERRORS } from "../../../shared/lobby.js";
 
 /**
  * Wraps a handler so it always has a reply function and never throws.
@@ -20,8 +20,8 @@ import { LOBBY_ERRORS } from '../../../shared/lobby.js';
  */
 export function withAck(eventName, handler) {
   return async (payload, ack) => {
-    const reply = typeof ack === 'function' ? ack : () => {};
-    const body = payload !== null && typeof payload === 'object' ? payload : {};
+    const reply = typeof ack === "function" ? ack : () => {};
+    const body = payload !== null && typeof payload === "object" ? payload : {};
     try {
       await handler(body, reply);
     } catch (error) {

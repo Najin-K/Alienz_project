@@ -118,7 +118,27 @@ export function createMemoryRoomStore() {
       return copyOrNull(room);
     },
 
+    async setRoleSetup(code, roleSetup) {
+      const room = rooms.get(code);
+      if (!room) {
+        return null;
+      }
+      room.roleSetup = structuredClone(roleSetup);
+      return copyOrNull(room);
+    },
+
+    async setSpectator(code, playerId, spectator) {
+      const room = rooms.get(code);
+      const player = room && findPlayer(room, playerId);
+      if (!player) {
+        return null;
+      }
+      player.spectator = spectator;
+      return copyOrNull(room);
+    },
+
     async saveGame(code, game) {
+
       const room = rooms.get(code);
       if (!room) {
         return null;

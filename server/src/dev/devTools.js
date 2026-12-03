@@ -56,11 +56,12 @@ export function createDevTools({ store }) {
     if (room.game) {
       return fail(LOBBY_ERRORS.GAME_IN_PROGRESS);
     }
+    // Spectators don't play, so they don't count toward the limits.
+    const playing = room.players.filter((player) => !player.spectator).length;
     const wanted =
-      Number.isInteger(count) && count > 0
-        ? count
-        : MIN_PLAYERS - room.players.length;
-    const toAdd = Math.min(wanted, MAX_PLAYERS - room.players.length);
+      Number.isInteger(count) && count > 0 ? count : MIN_PLAYERS - playing;
+    const toAdd = Math.min(wanted, MAX_PLAYERS - playing);
+
     const taken = new Set(room.players.map((p) => p.name.toLowerCase()));
     let latest = room;
     let number = FIRST_BOT_NUMBER;
