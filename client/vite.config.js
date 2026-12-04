@@ -38,6 +38,10 @@ export default defineConfig(({ mode }) => {
       proxy,
       fs: { allow: [searchForWorkspaceRoot(process.cwd()), SHARED_DIR] },
     },
+    test: {
+      environment: 'jsdom',
+      setupFiles: './src/test/setup.js',
+    },
     preview: {
       host: true,
       port: clientPort,
